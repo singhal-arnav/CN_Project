@@ -36,7 +36,7 @@ class FatTreeTopo(Topo):
     All links use TCLink so we can set bandwidth, delay, and queue limits.
     """
 
-    CORE_BW   = 100   # Mbps  — bottleneck between core and aggregation
+    CORE_BW   = 110   # Mbps  — bottleneck between core and aggregation
     AGG_BW    = 100   # Mbps
     EDGE_BW   = 100   # Mbps
     LINK_DELAY = "1ms"

@@ -1,0 +1,1985 @@
+{
+  "mode": "dctcp",
+  "short_flow_count": 4,
+  "long_flow_count": 4,
+  "avg_short_fct_ms": 1000.85,
+  "p99_short_fct_ms": 1001.2,
+  "avg_long_fct_ms": 8486.9,
+  "avg_short_throughput_mbps": 1.048,
+  "avg_long_throughput_mbps": 101.938,
+  "deadline_misses": 4,
+  "deadline_miss_rate_pct": 100.0,
+  "total_retransmits": 0,
+  "incast_window_ms": 1024.0,
+  "reroutes": 0,
+  "short_flow_details": [
+    {
+      "flow_type": "short",
+      "src": "h4",
+      "dst_port": 5400,
+      "fct_s": 1.0008,
+      "throughput_mbps": 1.048,
+      "missed_deadline": true,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "short",
+      "src": "h5",
+      "dst_port": 5401,
+      "fct_s": 1.0012,
+      "throughput_mbps": 1.047,
+      "missed_deadline": true,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "short",
+      "src": "h6",
+      "dst_port": 5402,
+      "fct_s": 1.001,
+      "throughput_mbps": 1.048,
+      "missed_deadline": true,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "short",
+      "src": "h7",
+      "dst_port": 5403,
+      "fct_s": 1.0004,
+      "throughput_mbps": 1.048,
+      "missed_deadline": true,
+      "retransmits": 0
+    }
+  ],
+  "long_flow_details": [
+    {
+      "flow_type": "long",
+      "src": "h9",
+      "fct_s": 8.2239,
+      "throughput_mbps": 104.849,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "long",
+      "src": "h11",
+      "fct_s": 8.3507,
+      "throughput_mbps": 104.852,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "long",
+      "src": "h8",
+      "fct_s": 8.3515,
+      "throughput_mbps": 104.852,
+      "retransmits": 0
+    },
+    {
+      "flow_type": "long",
+      "src": "h10",
+      "fct_s": 9.0215,
+      "throughput_mbps": 93.2,
+      "retransmits": 0
+    }
+  ],
+  "controller_metrics": [
+    {
+      "time": 1774447529.9868796,
+      "mode": "dctcp",
+      "congested_port_count": 0,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447531.4896545,
+      "mode": "dctcp",
+      "congested_port_count": 0,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447532.9921017,
+      "mode": "dctcp",
+      "congested_port_count": 0,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447534.494746,
+      "mode": "dctcp",
+      "congested_port_count": 0,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447535.9973469,
+      "mode": "dctcp",
+      "congested_port_count": 4,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 0.607,
+            "rx_mbps": 178.596,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 44.645,
+            "rx_mbps": 0.141,
+            "utilisation": 0.4464,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 44.644,
+            "rx_mbps": 0.141,
+            "utilisation": 0.4464,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 44.664,
+            "rx_mbps": 0.184,
+            "utilisation": 0.4466,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 44.644,
+            "rx_mbps": 0.141,
+            "utilisation": 0.4464,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 178.961,
+            "rx_mbps": 0.607,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.141,
+            "rx_mbps": 44.772,
+            "utilisation": 0.4477,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.141,
+            "rx_mbps": 44.772,
+            "utilisation": 0.4477,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.184,
+            "rx_mbps": 44.769,
+            "utilisation": 0.4477,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.141,
+            "rx_mbps": 44.772,
+            "utilisation": 0.4477,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.607,
+            "rx_mbps": 179.052,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 179.053,
+            "rx_mbps": 0.607,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447537.5000556,
+      "mode": "dctcp",
+      "congested_port_count": 12,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.002,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 1.281,
+            "rx_mbps": 383.683,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 95.89,
+            "rx_mbps": 0.294,
+            "utilisation": 0.9589,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 95.893,
+            "rx_mbps": 0.297,
+            "utilisation": 0.9589,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 96.01,
+            "rx_mbps": 0.39,
+            "utilisation": 0.9601,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 95.896,
+            "rx_mbps": 0.3,
+            "utilisation": 0.959,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 383.74,
+            "rx_mbps": 1.282,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.296,
+            "rx_mbps": 95.87,
+            "utilisation": 0.9587,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.299,
+            "rx_mbps": 95.873,
+            "utilisation": 0.9587,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.392,
+            "rx_mbps": 95.997,
+            "utilisation": 0.96,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.302,
+            "rx_mbps": 95.877,
+            "utilisation": 0.9588,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 1.283,
+            "rx_mbps": 383.692,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 383.694,
+            "rx_mbps": 1.281,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447539.0020144,
+      "mode": "dctcp",
+      "congested_port_count": 12,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.002,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 1.337,
+            "rx_mbps": 384.102,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 96.026,
+            "rx_mbps": 0.308,
+            "utilisation": 0.9603,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 95.994,
+            "rx_mbps": 0.306,
+            "utilisation": 0.9599,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 96.144,
+            "rx_mbps": 0.416,
+            "utilisation": 0.9614,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 95.941,
+            "rx_mbps": 0.307,
+            "utilisation": 0.9594,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 383.706,
+            "rx_mbps": 1.337,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.309,
+            "rx_mbps": 95.909,
+            "utilisation": 0.9591,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.307,
+            "rx_mbps": 95.877,
+            "utilisation": 0.9588,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.416,
+            "rx_mbps": 96.043,
+            "utilisation": 0.9604,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.309,
+            "rx_mbps": 95.878,
+            "utilisation": 0.9588,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 1.337,
+            "rx_mbps": 383.732,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 383.733,
+            "rx_mbps": 1.337,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.001,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.001,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447540.5038543,
+      "mode": "dctcp",
+      "congested_port_count": 12,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.029,
+            "rx_mbps": 2.834,
+            "utilisation": 0.0283,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 2.835,
+            "rx_mbps": 0.028,
+            "utilisation": 0.0283,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.007,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.007,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.007,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 2.83,
+            "rx_mbps": 0.033,
+            "utilisation": 0.0283,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.013,
+            "rx_mbps": 0.708,
+            "utilisation": 0.0071,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.014,
+            "rx_mbps": 0.708,
+            "utilisation": 0.0071,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.014,
+            "rx_mbps": 0.707,
+            "utilisation": 0.0071,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.013,
+            "rx_mbps": 0.707,
+            "utilisation": 0.0071,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 1.451,
+            "rx_mbps": 384.071,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 95.987,
+            "rx_mbps": 0.354,
+            "utilisation": 0.9599,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 96.019,
+            "rx_mbps": 0.352,
+            "utilisation": 0.9602,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 96.018,
+            "rx_mbps": 0.392,
+            "utilisation": 0.9602,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 96.069,
+            "rx_mbps": 0.351,
+            "utilisation": 0.9607,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.004,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.004,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 384.306,
+            "rx_mbps": 1.455,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.36,
+            "rx_mbps": 96.002,
+            "utilisation": 0.96,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.358,
+            "rx_mbps": 96.151,
+            "utilisation": 0.9615,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.399,
+            "rx_mbps": 96.124,
+            "utilisation": 0.9612,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.357,
+            "rx_mbps": 96.029,
+            "utilisation": 0.9603,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.004,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 1.456,
+            "rx_mbps": 384.417,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 384.422,
+            "rx_mbps": 1.451,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.004,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 2.835,
+            "rx_mbps": 0.029,
+            "utilisation": 0.0284,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.033,
+            "rx_mbps": 2.83,
+            "utilisation": 0.0283,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447542.0060194,
+      "mode": "dctcp",
+      "congested_port_count": 12,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.017,
+            "rx_mbps": 0.024,
+            "utilisation": 0.0002,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.025,
+            "rx_mbps": 0.017,
+            "utilisation": 0.0003,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.005,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.005,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.004,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.021,
+            "rx_mbps": 0.021,
+            "utilisation": 0.0002,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.009,
+            "rx_mbps": 0.005,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.008,
+            "rx_mbps": 0.005,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.008,
+            "rx_mbps": 0.005,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.009,
+            "rx_mbps": 0.005,
+            "utilisation": 0.0001,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 1.282,
+            "rx_mbps": 383.806,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 95.924,
+            "rx_mbps": 0.301,
+            "utilisation": 0.9592,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 95.917,
+            "rx_mbps": 0.294,
+            "utilisation": 0.9592,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 96.056,
+            "rx_mbps": 0.388,
+            "utilisation": 0.9606,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 95.924,
+            "rx_mbps": 0.299,
+            "utilisation": 0.9592,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 383.671,
+            "rx_mbps": 1.285,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.306,
+            "rx_mbps": 95.997,
+            "utilisation": 0.96,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.299,
+            "rx_mbps": 95.873,
+            "utilisation": 0.9587,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.393,
+            "rx_mbps": 95.92,
+            "utilisation": 0.9592,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.305,
+            "rx_mbps": 95.88,
+            "utilisation": 0.9588,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 1.286,
+            "rx_mbps": 383.689,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 383.692,
+            "rx_mbps": 1.282,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.003,
+            "rx_mbps": 0.003,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.024,
+            "rx_mbps": 0.017,
+            "utilisation": 0.0002,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.021,
+            "rx_mbps": 0.021,
+            "utilisation": 0.0002,
+            "tx_dropped": 0
+          }
+        }
+      }
+    },
+    {
+      "time": 1774447543.5078597,
+      "mode": "dctcp",
+      "congested_port_count": 12,
+      "reroute_count": 0,
+      "port_speeds": {
+        "48": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "49": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "51": {
+          "1": {
+            "tx_mbps": 1.278,
+            "rx_mbps": 383.868,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 96.051,
+            "rx_mbps": 0.299,
+            "utilisation": 0.9605,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 95.816,
+            "rx_mbps": 0.294,
+            "utilisation": 0.9582,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 96.071,
+            "rx_mbps": 0.39,
+            "utilisation": 0.9607,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 95.93,
+            "rx_mbps": 0.295,
+            "utilisation": 0.9593,
+            "tx_dropped": 0
+          }
+        },
+        "16": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        },
+        "50": {
+          "1": {
+            "tx_mbps": 383.912,
+            "rx_mbps": 1.278,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.299,
+            "rx_mbps": 95.975,
+            "utilisation": 0.9597,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.294,
+            "rx_mbps": 95.74,
+            "utilisation": 0.9574,
+            "tx_dropped": 0
+          },
+          "4": {
+            "tx_mbps": 0.39,
+            "rx_mbps": 96.111,
+            "utilisation": 0.9611,
+            "tx_dropped": 0
+          },
+          "5": {
+            "tx_mbps": 0.295,
+            "rx_mbps": 96.086,
+            "utilisation": 0.9609,
+            "tx_dropped": 0
+          }
+        },
+        "33": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 1.278,
+            "rx_mbps": 383.766,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 383.766,
+            "rx_mbps": 1.278,
+            "utilisation": 1.0,
+            "tx_dropped": 0
+          }
+        },
+        "32": {
+          "1": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "2": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          },
+          "3": {
+            "tx_mbps": 0.0,
+            "rx_mbps": 0.0,
+            "utilisation": 0.0,
+            "tx_dropped": 0
+          }
+        }
+      }
+    }
+  ]
+}

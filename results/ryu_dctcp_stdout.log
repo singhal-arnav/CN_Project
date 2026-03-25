@@ -4,13 +4,15 @@ creating context wsgi
 instantiating app sdn_d2tcp_controller of SDNController
 [SDN-D2TCP] Starting in mode: dctcp
 instantiating app ryu.controller.ofp_handler of OFPHandler
-(19495) wsgi starting up on http://0.0.0.0:8080
-(19495) accepted ('127.0.0.1', 47892)
-127.0.0.1 - - [25/Mar/2026 13:23:57] "GET /status HTTP/1.1" 200 164 0.001075
-[SDN-D2TCP] Switch connected: dpid=0x00000010
+(43943) wsgi starting up on http://0.0.0.0:8080
+(43943) accepted ('127.0.0.1', 52252)
+127.0.0.1 - - [25/Mar/2026 19:35:06] "GET /status HTTP/1.1" 200 164 0.000503
+[SDN-D2TCP] Switch connected: dpid=0x00000030
 [SDN-D2TCP] Switch connected: dpid=0x00000031
 [SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000010
 [SDN-D2TCP] Switch connected: dpid=0x00000032
-[SDN-D2TCP] Switch connected: dpid=0x00000030
-[SDN-D2TCP] Switch connected: dpid=0x00000020
 [SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(43943) accepted ('127.0.0.1', 51860)
+127.0.0.1 - - [25/Mar/2026 19:35:43] "GET /metrics HTTP/1.1" 200 55614 0.001577

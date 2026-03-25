@@ -56,7 +56,11 @@ for SCHEME in "${SCHEMES[@]}"; do
     # ── 1. Clean up any leftover Mininet state ────────────────────────────────
     info "Cleaning up Mininet..."
     mn -c &>/dev/null || true
-    sleep 1
+    for br in $(ovs-vsctl list-br 2>/dev/null); do
+        ovs-vsctl del-br "$br" 2>/dev/null || true
+    done
+    service openvswitch-switch restart &>/dev/null
+    sleep 2
 
     # ── 2. Start Ryu controller in background ─────────────────────────────────
     info "Starting Ryu controller (mode=${SCHEME})..."

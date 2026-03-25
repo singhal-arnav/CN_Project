@@ -47,7 +47,7 @@ from webob import Response
 
 # ── Tunable parameters ────────────────────────────────────────────────────────
 
-MONITOR_INTERVAL    = 3      # seconds between port-stat polls
+MONITOR_INTERVAL    = 1      # seconds between port-stat polls
 CONGESTION_THRESH   = 0.75   # link utilisation fraction → congested
 SHORT_FLOW_BYTES    = 10_000 # bytes; flows below this treated as short (10 KB)
 SHORT_FLOW_PRIORITY = 200    # OpenFlow priority for short flows

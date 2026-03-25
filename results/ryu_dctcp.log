@@ -323,3 +323,269 @@ instantiating app ryu.controller.ofp_handler of OFPHandler
 [SDN-D2TCP] Switch connected: dpid=0x00000030
 [SDN-D2TCP] Switch connected: dpid=0x00000020
 [SDN-D2TCP] Switch connected: dpid=0x00000021
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(25675) wsgi starting up on http://0.0.0.0:8080
+(25675) accepted ('127.0.0.1', 50582)
+127.0.0.1 - - [25/Mar/2026 13:45:36] "GET /status HTTP/1.1" 200 164 0.002005
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(27329) wsgi starting up on http://0.0.0.0:8080
+(27329) accepted ('127.0.0.1', 38062)
+127.0.0.1 - - [25/Mar/2026 13:52:42] "GET /status HTTP/1.1" 200 164 0.002021
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(28475) wsgi starting up on http://0.0.0.0:8080
+(28475) accepted ('127.0.0.1', 38468)
+127.0.0.1 - - [25/Mar/2026 13:53:01] "GET /status HTTP/1.1" 200 164 0.001565
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(28475) accepted ('127.0.0.1', 46352)
+127.0.0.1 - - [25/Mar/2026 13:53:25] "GET /metrics HTTP/1.1" 200 10164 0.001135
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(37507) wsgi starting up on http://0.0.0.0:8080
+(37507) accepted ('127.0.0.1', 48382)
+127.0.0.1 - - [25/Mar/2026 14:32:15] "GET /status HTTP/1.1" 200 164 0.001411
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(37507) accepted ('127.0.0.1', 46652)
+127.0.0.1 - - [25/Mar/2026 14:32:39] "GET /metrics HTTP/1.1" 200 12675 0.000536
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(43362) wsgi starting up on http://0.0.0.0:8080
+(43362) accepted ('127.0.0.1', 50816)
+127.0.0.1 - - [25/Mar/2026 14:33:36] "GET /status HTTP/1.1" 200 164 0.001453
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(43362) accepted ('127.0.0.1', 34464)
+127.0.0.1 - - [25/Mar/2026 14:34:00] "GET /metrics HTTP/1.1" 200 12662 0.001440
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(53265) wsgi starting up on http://0.0.0.0:8080
+(53265) accepted ('127.0.0.1', 48572)
+127.0.0.1 - - [25/Mar/2026 14:45:35] "GET /status HTTP/1.1" 200 164 0.001507
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(56284) wsgi starting up on http://0.0.0.0:8080
+(56284) accepted ('127.0.0.1', 42330)
+127.0.0.1 - - [25/Mar/2026 14:47:55] "GET /status HTTP/1.1" 200 164 0.001626
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(59543) wsgi starting up on http://0.0.0.0:8080
+(59543) accepted ('127.0.0.1', 57694)
+127.0.0.1 - - [25/Mar/2026 14:51:23] "GET /status HTTP/1.1" 200 164 0.001585
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+(59543) accepted ('127.0.0.1', 46728)
+127.0.0.1 - - [25/Mar/2026 14:51:46] "GET /metrics HTTP/1.1" 200 10204 0.000424
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(70046) wsgi starting up on http://0.0.0.0:8080
+(70046) accepted ('127.0.0.1', 42896)
+127.0.0.1 - - [25/Mar/2026 15:00:30] "GET /status HTTP/1.1" 200 164 0.000983
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(70046) accepted ('127.0.0.1', 60166)
+127.0.0.1 - - [25/Mar/2026 15:00:52] "GET /metrics HTTP/1.1" 200 10216 0.000362
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(78226) wsgi starting up on http://0.0.0.0:8080
+(78226) accepted ('127.0.0.1', 54112)
+127.0.0.1 - - [25/Mar/2026 15:04:17] "GET /status HTTP/1.1" 200 164 0.001372
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(78226) accepted ('127.0.0.1', 38282)
+127.0.0.1 - - [25/Mar/2026 15:04:41] "GET /metrics HTTP/1.1" 200 10210 0.000693
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(94624) wsgi starting up on http://0.0.0.0:8080
+(94624) accepted ('127.0.0.1', 56906)
+127.0.0.1 - - [25/Mar/2026 15:30:42] "GET /status HTTP/1.1" 200 164 0.002753
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(94624) accepted ('127.0.0.1', 44042)
+127.0.0.1 - - [25/Mar/2026 15:31:09] "GET /metrics HTTP/1.1" 200 12605 0.001086
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(7359) wsgi starting up on http://0.0.0.0:8080
+(7359) accepted ('127.0.0.1', 48392)
+127.0.0.1 - - [25/Mar/2026 18:55:35] "GET /status HTTP/1.1" 200 164 0.000576
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(7359) accepted ('127.0.0.1', 43528)
+127.0.0.1 - - [25/Mar/2026 18:55:55] "GET /metrics HTTP/1.1" 200 10076 0.000543
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(17683) wsgi starting up on http://0.0.0.0:8080
+(17683) accepted ('127.0.0.1', 33706)
+127.0.0.1 - - [25/Mar/2026 19:03:09] "GET /status HTTP/1.1" 200 164 0.000448
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(17683) accepted ('127.0.0.1', 58662)
+127.0.0.1 - - [25/Mar/2026 19:03:39] "GET /metrics HTTP/1.1" 200 17124 0.000406
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(26405) wsgi starting up on http://0.0.0.0:8080
+(26405) accepted ('127.0.0.1', 50356)
+127.0.0.1 - - [25/Mar/2026 19:11:04] "GET /status HTTP/1.1" 200 164 0.000758
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+(26405) accepted ('127.0.0.1', 36938)
+127.0.0.1 - - [25/Mar/2026 19:11:34] "GET /metrics HTTP/1.1" 200 17100 0.000515
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(35174) wsgi starting up on http://0.0.0.0:8080
+(35174) accepted ('127.0.0.1', 50346)
+127.0.0.1 - - [25/Mar/2026 19:21:01] "GET /status HTTP/1.1" 200 164 0.000456
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(35174) accepted ('127.0.0.1', 57812)
+127.0.0.1 - - [25/Mar/2026 19:21:42] "GET /metrics HTTP/1.1" 200 60414 0.002320
+loading app sdn_d2tcp_controller
+loading app ryu.controller.ofp_handler
+creating context wsgi
+instantiating app sdn_d2tcp_controller of SDNController
+[SDN-D2TCP] Starting in mode: dctcp
+instantiating app ryu.controller.ofp_handler of OFPHandler
+(43943) wsgi starting up on http://0.0.0.0:8080
+(43943) accepted ('127.0.0.1', 52252)
+127.0.0.1 - - [25/Mar/2026 19:35:06] "GET /status HTTP/1.1" 200 164 0.000503
+[SDN-D2TCP] Switch connected: dpid=0x00000030
+[SDN-D2TCP] Switch connected: dpid=0x00000031
+[SDN-D2TCP] Switch connected: dpid=0x00000033
+[SDN-D2TCP] Switch connected: dpid=0x00000010
+[SDN-D2TCP] Switch connected: dpid=0x00000032
+[SDN-D2TCP] Switch connected: dpid=0x00000021
+[SDN-D2TCP] Switch connected: dpid=0x00000020
+(43943) accepted ('127.0.0.1', 51860)
+127.0.0.1 - - [25/Mar/2026 19:35:43] "GET /metrics HTTP/1.1" 200 55614 0.001577
