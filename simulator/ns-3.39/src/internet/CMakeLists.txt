@@ -91,6 +91,7 @@ set(source_files
     model/tcp-d2tcp.cc
     model/tcp-dctcp.cc
     model/tcp-sdnd2tcp.cc
+    model/tcp-sdnd2tcp-mod.cc
     model/tcp-header.cc
     model/tcp-highspeed.cc
     model/tcp-htcp.cc
@@ -219,6 +220,7 @@ set(header_files
     model/tcp-d2tcp.h
     model/tcp-dctcp.h
     model/tcp-sdnd2tcp.h
+    model/tcp-sdnd2tcp-mod.h
     model/tcp-header.h
     model/tcp-highspeed.h
     model/tcp-htcp.h
