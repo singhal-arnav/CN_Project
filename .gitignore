@@ -1,5 +1,7 @@
 venv/
 
 __pycache__/
-build/
+simulator/ns-3.39/build/
+simulator/ns-3.39/cmake_cache/
 cmake_cache/
+.lock-ns3_linux_build
