@@ -24,10 +24,9 @@ int main (int argc, char *argv[])
 
     // --- 1. GLOBAL CONFIG (The 3.39 way) ---
     // In 3.39, you set the TypeId of the socket via the L4Protocol attribute
+    Config::SetDefault ("ns3::TcpD2tcp::Deadline",
+                    TimeValue (MilliSeconds (deadlineMs)));
     Config::SetDefault ("ns3::TcpL4Protocol::SocketType", TypeIdValue (TypeId::LookupByName (transport_prot)));
-    
-    // Use standard ECN behavior: it's often enabled via the 'UseEcn' attribute in QueueDiscs 
-    // and recognized automatically by TcpDctcp.
     Config::SetDefault ("ns3::RedQueueDisc::UseEcn", BooleanValue (true));
 
     NodeContainer senders;

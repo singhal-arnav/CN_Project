@@ -1,19 +1,4 @@
 /*
- * Copyright (c) 2024
- *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
- *
  * Implementation of D2TCP (Deadline-Driven Datacenter TCP) based on:
  *   Balajee Vamanan, Jahangir Hasan, T. N. Vijaykumar.
  *   "Deadline-Aware Datacenter TCP (D2TCP)."
@@ -34,64 +19,9 @@ namespace ns3
 
 /**
  * \ingroup tcp
- *
  * \brief An implementation of D2TCP (Deadline-Driven Datacenter TCP).
- *
- * D2TCP extends DCTCP to incorporate per-flow deadlines.  While DCTCP
- * reduces the congestion window proportionally to the ECN-marked fraction
- * (alpha), D2TCP modulates the window reduction using a deadline-driven
- * penalty function so that flows close to their deadline back off less
- * aggressively than flows with plenty of slack time remaining.
- *
- * ### Penalty function
- *
- * \f[
- *   d = \frac{e^{\,\alpha / \gamma} - 1}{e - 1}
- * \f]
- *
- * where:
- *   - \f$\alpha\f$ is the DCTCP congestion estimate (fraction of ECN-marked
- *     bytes, maintained by the parent TcpDctcp class),
- *   - \f$\gamma = t_{\text{remain}} / t_{\text{total}}\f$ is the
- *     deadline-urgency factor (remaining time over total deadline interval),
- *     clamped to \f$(0,\,1]\f$,
- *   - \f$e\f$ is Euler's number.
- *
- * When \f$\gamma \to 0\f$ (deadline imminent), \f$d \to 1\f$ independent of
- * \f$\alpha\f$: the window is barely reduced so the flow can sprint to finish.
- * When \f$\gamma = 1\f$ (lots of time left), \f$d \approx \alpha\f$ and the
- * behaviour is the same as standard DCTCP.
- *
- * ### Window update
- *
- * \f[
- *   \text{ssthresh} = \max\!\left(2 \cdot \text{SMSS},\;
- *                     \bigl(1 - d/2\bigr) \cdot W_{\text{cwnd}}\right)
- * \f]
- *
- * ### Configuration
- *
- * Set the two deadline-related attributes before simulation start (or
- * before the connection is created):
- *
- * \code
- *   Config::Set("/NodeList/0/$ns3::TcpL4Protocol/SocketType",
- *               TypeIdValue(TcpD2tcp::GetTypeId()));
- *   // Either via Config::Set on the created socket, or directly:
- *   Ptr<TcpD2tcp> d2tcp = ...;
- *   d2tcp->SetDeadline(Seconds(0.5));
- *   d2tcp->SetFlowStartTime(Simulator::Now());
- * \endcode
- *
- * If no deadline is set the algorithm falls back to pure DCTCP
- * (\f$\gamma = 1\f$).
- *
- * \see TcpDctcp
- *
- * \par References
- *   B. Vamanan, J. Hasan, T.N. Vijaykumar, "Deadline-Aware Datacenter TCP
- *   (D2TCP)", ACM SIGCOMM 2012.
  */
+
 class TcpD2tcp : public TcpDctcp
 {
   public:
@@ -180,7 +110,7 @@ class TcpD2tcp : public TcpDctcp
     /**
      * \brief Compute the D2TCP penalty \f$d\f$.
      *
-     * \f$d = (e^{\alpha/\gamma} - 1) / (e - 1)\f$, clamped to [0, 1].
+     * \f$d = \alpha^{\gamma}\f$, clamped to [0, 1].
      *
      * \param alpha  DCTCP congestion estimate in [0, 1]
      * \param gamma  Deadline-urgency factor in (0, 1]
@@ -188,9 +118,7 @@ class TcpD2tcp : public TcpDctcp
      */
     static double ComputePenalty(double alpha, double gamma);
 
-    // -----------------------------------------------------------------------
     // Internal state
-    // -----------------------------------------------------------------------
 
     Time m_deadline;      //!< Absolute deadline; Time::Max() means "no deadline"
     Time m_flowStartTime; //!< Absolute simulation time when the flow started

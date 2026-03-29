@@ -1,19 +1,4 @@
 /*
- * Copyright (c) 2024
- *
- * This program is free software; you can redistribute it and/or modify
- * it under the terms of the GNU General Public License version 2 as
- * published by the Free Software Foundation;
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
- *
  * Implementation of D2TCP (Deadline-Driven Datacenter TCP) based on:
  *   Balajee Vamanan, Jahangir Hasan, T. N. Vijaykumar.
  *   "Deadline-Aware Datacenter TCP (D2TCP)."
@@ -58,7 +43,7 @@ TcpD2tcp::GetTypeId()
                 "Absolute simulation time by which this flow must complete. "
                 "Set to Time::Max() (the default) to disable deadline-awareness "
                 "and fall back to standard DCTCP behaviour.",
-                TimeValue(Seconds(0.5)),
+                TimeValue(Time::Max()),
                 MakeTimeAccessor(&TcpD2tcp::m_deadline),
                 MakeTimeChecker())
             .AddAttribute(
@@ -131,13 +116,12 @@ TcpD2tcp::Fork()
 /**
  * D2TCP GetSsThresh overview
  * --------------------------
- * 1. If no deadline has been set we reproduce exact DCTCP behaviour:
- *      ssthresh = (1 - alpha/2) * cwnd
+ * 1. A deadline MUST be configured for all flows (no fallback).
  *
  * 2. Otherwise we:
  *    a. Lazily record the flow-start time on first call.
  *    b. Compute gamma = remaining_time / total_time  (clamped to (GAMMA_MIN, 1]).
- *    c. Compute d = (e^(alpha/gamma) - 1) / (e - 1)  (clamped to [0, 1]).
+ *    c. Compute d = alpha^gamma  (clamped to [0, 1]).
  *    d. Return  max(2*SMSS, (1 - d/2) * cwnd).
  *
  * Note: m_alpha is a private member of TcpDctcp but is accessed here via
@@ -182,20 +166,8 @@ TcpD2tcp::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
         m_startTimeSet = true;
         NS_LOG_INFO("D2TCP: flow start time auto-set to " << m_flowStartTime.GetSeconds() << " s");
     }
-
-    // ------------------------------------------------------------------
-    // Determine whether a real deadline has been configured.
-    // The attribute system initialises m_deadline to Time::Max(), and
-    // SetDeadline() sets m_deadlineSet.  Check both paths.
-    // ------------------------------------------------------------------
-    const bool haveDeadline = m_deadlineSet || (m_deadline != Time::Max());
-
-    if (!haveDeadline)
-    {
-        // No deadline: pure DCTCP
-        NS_LOG_INFO("D2TCP: no deadline configured, falling back to DCTCP");
-        return TcpDctcp::GetSsThresh(tcb, bytesInFlight);
-    }
+    
+    NS_ABORT_MSG_IF(m_deadline == Time::Max(), "D2TCP requires a deadline for all flows");
 
     // ------------------------------------------------------------------
     // Reconstruct alpha from DCTCP's ssthresh formula:
@@ -293,28 +265,20 @@ TcpD2tcp::ComputeGamma() const
 /* static */ double
 TcpD2tcp::ComputePenalty(double alpha, double gamma)
 {
-    // d = (exp(alpha / gamma) - 1) / (exp(1) - 1)
-    // Both numerator and denominator are always non-negative for alpha, gamma in (0,1].
+    // D2TCP: d = alpha^gamma
 
-    static const double eMinus1 = std::exp(1.0) - 1.0; // e - 1 ≈ 1.71828
+    // Clamp inputs for safety
+    alpha = std::min(1.0, std::max(0.0, alpha));
+    gamma = std::min(1.0, std::max(GAMMA_MIN, gamma));
 
-    // Guard: if alpha == 0 there is no congestion → no penalty
+    // Special cases
     if (alpha <= 0.0)
     {
         return 0.0;
     }
 
-    const double exponent = alpha / gamma;
-
-    // Large exponents (very urgent + high alpha) can overflow exp().
-    // In that case the flow is both very congested AND has no time left,
-    // so d = 1 is the correct saturated value.
-    if (exponent > 700.0) // exp(700) > DBL_MAX
-    {
-        return 1.0;
-    }
-
-    const double d = (std::exp(exponent) - 1.0) / eMinus1;
+    // Compute power-law penalty
+    const double d = std::pow(alpha, gamma);
 
     // Clamp to [0, 1]
     return std::min(1.0, std::max(0.0, d));
