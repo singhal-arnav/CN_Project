@@ -8,22 +8,25 @@ namespace ns3 {
 class TcpSdnD2tcp : public TcpD2tcp
 {
 public:
-  static TypeId GetTypeId (void);
-  TcpSdnD2tcp (void);
-  TcpSdnD2tcp (const TcpSdnD2tcp& sock);
-  virtual ~TcpSdnD2tcp (void);
+  static TypeId GetTypeId();
+  
+  TcpSdnD2tcp();
+  TcpSdnD2tcp(const TcpSdnD2tcp& sock);
+  
+  ~TcpSdnD2tcp() override;
 
-  virtual std::string GetName () const;
-  virtual Ptr<TcpCongestionOps> Fork ();
+  std::string GetName() const override;
+  Ptr<TcpCongestionOps> Fork() override;
 
-  // Overriding to implement p = alpha^(d + r) [cite: 32, 195]
-  virtual uint32_t GetSsThresh (Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight);
+  // Overriding to implement p = alpha^(d + r)
+  uint32_t GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight) override;
+  
+  void SetPriorityFactor (double r);
+  
+  static double ComputePenalty(double alpha, double gamma, double r);
 
-  // New SDN penalty logic 
-  static double ComputePenalty (double alpha, double gamma, double r);
-
-private:
-  double m_r; // The NEW priority factor [cite: 194]
+protected:
+  double m_r; // priority factor
 };
 
 } // namespace ns3

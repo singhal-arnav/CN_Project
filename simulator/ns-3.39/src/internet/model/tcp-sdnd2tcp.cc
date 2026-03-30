@@ -20,49 +20,72 @@ TcpSdnD2tcp::GetTypeId()
                           "The SDN-calculated priority factor r.", 
                           DoubleValue(0.0), 
                           MakeDoubleAccessor(&TcpSdnD2tcp::m_r), 
-                          MakeDoubleChecker<double>()); // Fixed Checker
+                          MakeDoubleChecker<double>(0.0));
     return tid;
 }
 
-TcpSdnD2tcp::TcpSdnD2tcp() : TcpD2tcp(), m_r(0.0) {}
+TcpSdnD2tcp::TcpSdnD2tcp() 
+    : TcpD2tcp(), 
+      m_r(0.0) 
+{
+    NS_LOG_FUNCTION(this);
+}
 
-TcpSdnD2tcp::TcpSdnD2tcp(const TcpSdnD2tcp& sock) : TcpD2tcp(sock), m_r(sock.m_r) {}
+TcpSdnD2tcp::TcpSdnD2tcp(const TcpSdnD2tcp& sock) 
+    : TcpD2tcp(sock), 
+      m_r(sock.m_r) 
+{
+    NS_LOG_FUNCTION(this);
+}
 
-TcpSdnD2tcp::~TcpSdnD2tcp() {}
+TcpSdnD2tcp::~TcpSdnD2tcp()
+{
+    NS_LOG_FUNCTION(this);
+}
 
-std::string TcpSdnD2tcp::GetName() const { return "TcpSdnD2tcp"; }
+std::string TcpSdnD2tcp::GetName() const 
+{ 
+    return "TcpSdnD2tcp";
+}
 
-Ptr<TcpCongestionOps> TcpSdnD2tcp::Fork() { return CopyObject<TcpSdnD2tcp>(this); }
+Ptr<TcpCongestionOps> TcpSdnD2tcp::Fork() 
+{
+    NS_LOG_FUNCTION(this);
+    return CopyObject<TcpSdnD2tcp>(this);
+}
+
+void 
+TcpSdnD2tcp::SetPriorityFactor (double r)
+{
+    NS_LOG_FUNCTION(this << r);
+    m_r = r;
+}
 
 uint32_t
 TcpSdnD2tcp::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
-{
-    // Use the parent's logic to get the baseline DCTCP ssthresh
-    uint32_t ssThreshDctcp = TcpDctcp::GetSsThresh(tcb, bytesInFlight);
+{    
+    NS_LOG_FUNCTION (this << tcb << bytesInFlight);
     
-    // Reconstruct alpha
-    double alpha = 2.0 * (1.0 - static_cast<double>(ssThreshDctcp) / static_cast<double>(tcb->m_cWnd));
-    alpha = std::min(1.0, std::max(0.0, alpha));
-
-    // We can't call private ComputeGamma(), but since m_deadline is private, 
-    // we should have made it 'protected' in the parent. 
-    // Since we can't change the parent easily, we assume gamma = 1.0 (default) 
-    // or you must change 'private:' to 'protected:' in tcp-d2tcp.h.
-    double gamma = 1.0; 
-
+    double alpha = std::min(1.0, std::max(0.0, m_alpha));
+    double gamma = (m_deadline != Time::Max()) ? ComputeGamma() : 1.0; 
     double penalty = ComputePenalty(alpha, gamma, m_r);
+    uint32_t result = std::max(2 * tcb->m_segmentSize, static_cast<uint32_t>(std::round((1.0 - penalty / 2.0) * tcb->m_cWnd)));
 
-    return std::max(2 * tcb->m_segmentSize,
-                    static_cast<uint32_t>(std::round((1.0 - penalty / 2.0) * tcb->m_cWnd)));
+    NS_LOG_INFO("SdnD2tcp GetSsThresh: alpha=" << alpha 
+                << " gamma=" << gamma << " r=" << m_r 
+                << " penalty=" << penalty 
+                << " cwnd=" << tcb->m_cWnd 
+                << " ssthresh=" << result);
+
+    return result;
 }
 
 double
 TcpSdnD2tcp::ComputePenalty(double alpha, double gamma, double r)
 {
     if (alpha <= 0.0) return 0.0;
-    
-    // d = (exp(alpha/gamma)-1)/(e-1)
-    double d = (std::exp(alpha / gamma) - 1.0) / (std::exp(1.0) - 1.0);
+
+    double d = std::pow(alpha, gamma);
     d = std::min(1.0, std::max(0.0, d));
 
     // SDN-D2TCP Correction: p = alpha^(d+r) 
