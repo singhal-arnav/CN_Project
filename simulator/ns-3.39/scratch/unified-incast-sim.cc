@@ -2,11 +2,14 @@
 #include "ns3/core-module.h"
 #include "ns3/flow-monitor-module.h"
 #include "ns3/internet-module.h"
+#include "ns3/mobility-module.h"
+#include "ns3/netanim-module.h"
 #include "ns3/network-module.h"
 #include "ns3/point-to-point-module.h"
 #include "ns3/traffic-control-module.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
@@ -31,6 +34,9 @@ struct SimParams
     uint32_t    nPriorityFlows  = 5;
     double      priorityR       = 0.5;
     std::string csvOut          = "";
+    bool        enableAnim      = false;
+    std::string animFile        = "incast-anim.xml";
+    uint32_t    animSenders     = 8;
 };
 
 struct SimResults
@@ -41,7 +47,6 @@ struct SimResults
     double      throughputMbps = 0.0;
     uint64_t    totalBytesRx   = 0;
     double      simTimeSec     = 0.0;
-
     double      meanDelayMs    = 0.0;
     double      meanJitterMs   = 0.0;
     uint64_t    lostPackets    = 0;
@@ -117,6 +122,87 @@ BuildTopology (const SimParams&      p,
 }
 
 static void
+SetupAnimPositions (const NodeContainer& senders,
+                    Ptr<Node>            apRouter,
+                    Ptr<Node>            receiver,
+                    const std::string&   protocol,
+                    bool                 isSDN)
+{
+    MobilityHelper mobility;
+    mobility.SetMobilityModel ("ns3::ConstantPositionMobilityModel");
+    mobility.InstallAll ();
+
+    uint32_t n = senders.GetN ();
+
+    double routerX  = 50.0;
+    double routerY  = 50.0;
+    double receiverX = 90.0;
+    double receiverY = 50.0;
+
+    AnimationInterface::SetConstantPosition (apRouter,  routerX,  routerY);
+    AnimationInterface::SetConstantPosition (receiver,  receiverX, receiverY);
+
+    double radius = std::min (35.0, 8.0 + n * 2.5);
+    double startAngle = M_PI / 2.0;
+
+    for (uint32_t i = 0; i < n; ++i)
+    {
+        double angle = startAngle + (2.0 * M_PI * i) / n;
+        double x     = routerX - radius * std::cos (angle);
+        double y     = routerY + radius * std::sin (angle);
+        AnimationInterface::SetConstantPosition (senders.Get (i), x, y);
+    }
+}
+
+static void
+ConfigureAnimColors (AnimationInterface&  anim,
+                     const NodeContainer& senders,
+                     Ptr<Node>            apRouter,
+                     Ptr<Node>            receiver,
+                     const std::string&   protocol,
+                     uint32_t             nPriorityFlows,
+                     bool                 isSDN)
+{
+    uint32_t routerId   = apRouter->GetId ();
+    uint32_t receiverId = receiver->GetId ();
+
+    if (isSDN)
+    {
+        anim.UpdateNodeDescription (routerId,   "SDN Switch");
+        anim.UpdateNodeColor       (routerId,   0, 150, 255);
+        anim.UpdateNodeSize        (routerId,   3.0, 3.0);
+    }
+    else
+    {
+        anim.UpdateNodeDescription (routerId,   "Router");
+        anim.UpdateNodeColor       (routerId,   80, 80, 80);
+        anim.UpdateNodeSize        (routerId,   3.0, 3.0);
+    }
+
+    anim.UpdateNodeDescription (receiverId, "Receiver");
+    anim.UpdateNodeColor       (receiverId, 50, 200, 50);
+    anim.UpdateNodeSize        (receiverId, 3.5, 3.5);
+
+    for (uint32_t i = 0; i < senders.GetN (); ++i)
+    {
+        uint32_t nodeId = senders.Get (i)->GetId ();
+        std::string label = "S" + std::to_string (i);
+
+        if (isSDN && i < nPriorityFlows)
+        {
+            anim.UpdateNodeDescription (nodeId, label + " [P]");
+            anim.UpdateNodeColor       (nodeId, 255, 100, 0);
+        }
+        else
+        {
+            anim.UpdateNodeDescription (nodeId, label);
+            anim.UpdateNodeColor       (nodeId, 180, 60, 60);
+        }
+        anim.UpdateNodeSize (nodeId, 2.0, 2.0);
+    }
+}
+
+static void
 LaunchSenders (const SimParams&     p,
                const NodeContainer& senders,
                Ipv4Address          receiverIp,
@@ -168,8 +254,8 @@ CollectFlowStats (const SimParams& p, SimResults& res,
 
     FlowMonitor::FlowStatsContainer stats = monitor->GetFlowStats ();
 
-    double totalDelay  = 0.0;
-    double totalJitter = 0.0;
+    double   totalDelay  = 0.0;
+    double   totalJitter = 0.0;
     uint64_t totTx = 0, totRx = 0, totLost = 0, totRxPkts = 0;
 
     for (auto& kv : stats)
@@ -180,153 +266,70 @@ CollectFlowStats (const SimParams& p, SimResults& res,
         totLost += fs.lostPackets;
         if (fs.rxPackets > 0)
         {
-            totalDelay  += fs.delaySum.GetSeconds ();
-            totRxPkts   += fs.rxPackets;
+            totalDelay += fs.delaySum.GetSeconds ();
+            totRxPkts  += fs.rxPackets;
         }
         if (fs.rxPackets > 1)
             totalJitter += fs.jitterSum.GetSeconds ();
     }
 
-    res.txPackets   = totTx;
-    res.rxPackets   = totRx;
-    res.lostPackets = totLost;
-    res.pdr         = (totTx > 0) ? (double)totRx / totTx * 100.0 : 0.0;
-    res.meanDelayMs = (totRxPkts > 0) ? (totalDelay / totRxPkts * 1000.0) : 0.0;
+    res.txPackets    = totTx;
+    res.rxPackets    = totRx;
+    res.lostPackets  = totLost;
+    res.pdr          = (totTx > 0) ? (double)totRx / totTx * 100.0 : 0.0;
+    res.meanDelayMs  = (totRxPkts > 0) ? (totalDelay  / totRxPkts       * 1000.0) : 0.0;
     res.meanJitterMs = (totRxPkts > 1) ? (totalJitter / (totRxPkts - 1) * 1000.0) : 0.0;
 }
 
 static SimResults
-RunDctcp (SimParams p)
+RunProtocol (SimParams           p,
+             const std::string&  protoTypeId,
+             const std::string&  protoLabel,
+             bool                useSDN,
+             const std::string&  congOpsClass)
 {
     Config::SetDefault ("ns3::TcpL4Protocol::SocketType",
-                        TypeIdValue (TypeId::LookupByName ("ns3::TcpDctcp")));
+                        TypeIdValue (TypeId::LookupByName (protoTypeId)));
     Config::SetDefault ("ns3::RedQueueDisc::UseEcn", BooleanValue (true));
+
+    if (protoLabel == "D2TCP")
+        Config::SetDefault ("ns3::TcpD2tcp::Deadline",
+                            TimeValue (MilliSeconds (p.deadlineMs)));
+
+    if (p.enableAnim)
+        p.nSenders = p.animSenders;
 
     NodeContainer senders;
     Ptr<Node> receiver, apRouter;
     ApplicationContainer sinkApp;
 
     Ipv4Address rxIp = BuildTopology (p, senders, receiver, apRouter, sinkApp);
-    LaunchSenders (p, senders, rxIp);
 
-    FlowMonitorHelper fmHelper;
-    Ptr<FlowMonitor> monitor = fmHelper.InstallAll ();
+    if (p.enableAnim)
+        SetupAnimPositions (senders, apRouter, receiver, protoLabel, useSDN);
 
-    Simulator::Stop (Seconds (p.simTime));
-    Simulator::Run  ();
+    LaunchSenders (p, senders, rxIp, useSDN, congOpsClass);
 
-    SimResults res;
-    res.protocol       = "DCTCP";
-    res.nSenders       = p.nSenders;
-    res.deadlineMs     = p.deadlineMs;
-    res.simTimeSec     = p.simTime;
-    res.totalBytesRx   = DynamicCast<PacketSink> (sinkApp.Get (0))->GetTotalRx ();
-    res.throughputMbps = (res.totalBytesRx * 8.0) / (p.simTime * 1e6);
+    FlowMonitorHelper  fmHelper;
+    Ptr<FlowMonitor>   monitor = fmHelper.InstallAll ();
 
-    CollectFlowStats (p, res, fmHelper, monitor);
-
-    Simulator::Destroy ();
-    return res;
-}
-
-static SimResults
-RunD2tcp (SimParams p)
-{
-    Config::SetDefault ("ns3::TcpD2tcp::Deadline",
-                        TimeValue (MilliSeconds (p.deadlineMs)));
-    Config::SetDefault ("ns3::TcpL4Protocol::SocketType",
-                        TypeIdValue (TypeId::LookupByName ("ns3::TcpD2tcp")));
-    Config::SetDefault ("ns3::RedQueueDisc::UseEcn", BooleanValue (true));
-
-    NodeContainer senders;
-    Ptr<Node> receiver, apRouter;
-    ApplicationContainer sinkApp;
-
-    Ipv4Address rxIp = BuildTopology (p, senders, receiver, apRouter, sinkApp);
-    LaunchSenders (p, senders, rxIp);
-
-    FlowMonitorHelper fmHelper;
-    Ptr<FlowMonitor> monitor = fmHelper.InstallAll ();
-
-    Simulator::Stop (Seconds (p.simTime));
-    Simulator::Run  ();
-
-    SimResults res;
-    res.protocol       = "D2TCP";
-    res.nSenders       = p.nSenders;
-    res.deadlineMs     = p.deadlineMs;
-    res.simTimeSec     = p.simTime;
-    res.totalBytesRx   = DynamicCast<PacketSink> (sinkApp.Get (0))->GetTotalRx ();
-    res.throughputMbps = (res.totalBytesRx * 8.0) / (p.simTime * 1e6);
-
-    CollectFlowStats (p, res, fmHelper, monitor);
-
-    Simulator::Destroy ();
-    return res;
-}
-
-static SimResults
-RunSdnD2tcp (SimParams p)
-{
-    Config::SetDefault ("ns3::TcpL4Protocol::SocketType",
-                        TypeIdValue (TypeId::LookupByName ("ns3::TcpSdnD2tcp")));
-    Config::SetDefault ("ns3::RedQueueDisc::UseEcn", BooleanValue (true));
-
-    NodeContainer senders;
-    Ptr<Node> receiver, apRouter;
-    ApplicationContainer sinkApp;
-
-    Ipv4Address rxIp = BuildTopology (p, senders, receiver, apRouter, sinkApp);
-    LaunchSenders (p, senders, rxIp, true, "ns3::TcpSdnD2tcp");
-
-    FlowMonitorHelper fmHelper;
-    Ptr<FlowMonitor> monitor = fmHelper.InstallAll ();
-
-    Simulator::Stop (Seconds (p.simTime));
-    Simulator::Run  ();
-
-    SimResults res;
-    res.protocol       = "SDN-D2TCP";
-    res.nSenders       = p.nSenders;
-    res.deadlineMs     = p.deadlineMs;
-    res.simTimeSec     = p.simTime;
-    res.totalBytesRx   = DynamicCast<PacketSink> (sinkApp.Get (0))->GetTotalRx ();
-    res.throughputMbps = (res.totalBytesRx * 8.0) / (p.simTime * 1e6);
-
-    CollectFlowStats (p, res, fmHelper, monitor);
-
-    for (uint32_t i = 0; i < p.nSenders; ++i)
+    AnimationInterface* anim = nullptr;
+    if (p.enableAnim)
     {
-        double rFactor = (i < p.nPriorityFlows) ? p.priorityR : 0.0;
-        res.flows.push_back ({i, rFactor, res.totalBytesRx / p.nSenders, rFactor > 0});
+        anim = new AnimationInterface (p.animFile);
+        anim->SetMaxPktsPerTraceFile (500000);
+        ConfigureAnimColors (*anim, senders, apRouter, receiver,
+                             protoLabel, p.nPriorityFlows, useSDN);
+        anim->UpdateNodeDescription (apRouter->GetId (),
+                                     useSDN ? "SDN Switch\n" + protoLabel
+                                            : "Router\n"    + protoLabel);
     }
 
-    Simulator::Destroy ();
-    return res;
-}
-
-static SimResults
-RunSdnD2tcpMod (SimParams p)
-{
-    Config::SetDefault ("ns3::TcpL4Protocol::SocketType",
-                        TypeIdValue (TypeId::LookupByName ("ns3::TcpSdnD2tcpMod")));
-    Config::SetDefault ("ns3::RedQueueDisc::UseEcn", BooleanValue (true));
-
-    NodeContainer senders;
-    Ptr<Node> receiver, apRouter;
-    ApplicationContainer sinkApp;
-
-    Ipv4Address rxIp = BuildTopology (p, senders, receiver, apRouter, sinkApp);
-    LaunchSenders (p, senders, rxIp, true, "ns3::TcpSdnD2tcpMod");
-
-    FlowMonitorHelper fmHelper;
-    Ptr<FlowMonitor> monitor = fmHelper.InstallAll ();
-
     Simulator::Stop (Seconds (p.simTime));
     Simulator::Run  ();
 
     SimResults res;
-    res.protocol       = "SDN-D2TCP-MOD";
+    res.protocol       = protoLabel;
     res.nSenders       = p.nSenders;
     res.deadlineMs     = p.deadlineMs;
     res.simTimeSec     = p.simTime;
@@ -335,15 +338,24 @@ RunSdnD2tcpMod (SimParams p)
 
     CollectFlowStats (p, res, fmHelper, monitor);
 
-    for (uint32_t i = 0; i < p.nSenders; ++i)
+    if (useSDN)
     {
-        double rFactor = (i < p.nPriorityFlows) ? p.priorityR : 0.0;
-        res.flows.push_back ({i, rFactor, res.totalBytesRx / p.nSenders, rFactor > 0});
+        for (uint32_t i = 0; i < p.nSenders; ++i)
+        {
+            double rFactor = (i < p.nPriorityFlows) ? p.priorityR : 0.0;
+            res.flows.push_back ({i, rFactor, res.totalBytesRx / p.nSenders, rFactor > 0});
+        }
     }
 
+    delete anim;
     Simulator::Destroy ();
     return res;
 }
+
+static SimResults RunDctcp      (SimParams p) { return RunProtocol (p, "ns3::TcpDctcp",       "DCTCP",        false, ""); }
+static SimResults RunD2tcp      (SimParams p) { return RunProtocol (p, "ns3::TcpD2tcp",       "D2TCP",        false, ""); }
+static SimResults RunSdnD2tcp   (SimParams p) { return RunProtocol (p, "ns3::TcpSdnD2tcp",    "SDN-D2TCP",    true,  "ns3::TcpSdnD2tcp"); }
+static SimResults RunSdnD2tcpMod(SimParams p) { return RunProtocol (p, "ns3::TcpSdnD2tcpMod", "SDN-D2TCP-MOD",true,  "ns3::TcpSdnD2tcpMod"); }
 
 static void
 PrintBanner ()
@@ -367,8 +379,13 @@ PrintParams (const SimParams& p)
     std::cout << "  ECN Threshold K  " << p.ecnThreshold    << " packets\n";
     std::cout << "  Priority Flows   " << p.nPriorityFlows  << "  (SDN modes)\n";
     std::cout << "  Priority r       " << p.priorityR       << "  (SDN modes)\n";
+    if (p.enableAnim)
+    {
+        std::cout << "  NetAnim output   " << p.animFile    << "\n";
+        std::cout << "  Anim senders     " << p.animSenders << "  (visual cap)\n";
+    }
     if (!p.csvOut.empty ())
-        std::cout << "  CSV output       " << p.csvOut << "\n";
+        std::cout << "  CSV output       " << p.csvOut      << "\n";
     std::cout << "\n";
 }
 
@@ -380,12 +397,10 @@ PrintResult (const SimResults& r)
     std::cout << "  Total Bytes Rx   " << r.totalBytesRx << " bytes\n";
     std::cout << "  Throughput       " << std::fixed << std::setprecision (2)
               << r.throughputMbps << " Mbps\n";
-    std::cout << "  Mean Delay       " << std::setprecision (3)
-              << r.meanDelayMs << " ms\n";
+    std::cout << "  Mean Delay       " << std::setprecision (3) << r.meanDelayMs  << " ms\n";
     std::cout << "  Mean Jitter      " << r.meanJitterMs << " ms\n";
-    std::cout << "  Packet Loss      " << r.lostPackets << " pkts\n";
-    std::cout << "  PDR              " << std::setprecision (2)
-              << r.pdr << " %\n";
+    std::cout << "  Packet Loss      " << r.lostPackets  << " pkts\n";
+    std::cout << "  PDR              " << std::setprecision (2) << r.pdr << " %\n";
 
     if (!r.flows.empty ())
     {
@@ -400,7 +415,6 @@ PrintResult (const SimResults& r)
                   << std::setw (12) << "--------"
                   << std::setw (18) << "----------"
                   << "--------\n";
-
         for (const auto& f : r.flows)
         {
             std::cout << "  "
@@ -465,21 +479,19 @@ AppendCsv (const SimResults& r, const std::string& path)
     if (!f.is_open ()) return;
 
     if (writeHeader)
-    {
         f << "protocol,nSenders,deadlineMs,throughputMbps,meanDelayMs,"
           << "meanJitterMs,lostPackets,txPackets,rxPackets,pdr\n";
-    }
 
-    f << r.protocol << ","
-      << r.nSenders << ","
+    f << r.protocol   << ","
+      << r.nSenders   << ","
       << r.deadlineMs << ","
       << std::fixed << std::setprecision (4)
       << r.throughputMbps << ","
-      << r.meanDelayMs << ","
-      << r.meanJitterMs << ","
-      << r.lostPackets << ","
-      << r.txPackets << ","
-      << r.rxPackets << ","
+      << r.meanDelayMs    << ","
+      << r.meanJitterMs   << ","
+      << r.lostPackets    << ","
+      << r.txPackets      << ","
+      << r.rxPackets      << ","
       << r.pdr << "\n";
 }
 
@@ -546,6 +558,9 @@ main (int argc, char* argv[])
     cmd.AddValue ("priorityR",       "SDN priority r-factor",              p.priorityR);
     cmd.AddValue ("interactive",     "Force interactive menu",             interactive);
     cmd.AddValue ("csvOut",          "Path to append CSV results row",     p.csvOut);
+    cmd.AddValue ("enableAnim",      "Write NetAnim XML trace file",       p.enableAnim);
+    cmd.AddValue ("animFile",        "NetAnim output filename (.xml)",     p.animFile);
+    cmd.AddValue ("animSenders",     "Sender count used in animation (visual cap, default 8)", p.animSenders);
     cmd.Parse (argc, argv);
 
     PrintBanner ();
@@ -575,29 +590,70 @@ main (int argc, char* argv[])
         }
     }
 
+    if (p.enableAnim && mode == 5)
+    {
+        std::cout << "  Note: --enableAnim only animates one protocol at a time.\n";
+        std::cout << "        When mode=ALL, animation is written for each protocol\n";
+        std::cout << "        with a suffix: dctcp.xml, d2tcp.xml, etc.\n\n";
+    }
+
     PrintParams (p);
+
+    auto AnimFilename = [&](const std::string& suffix) -> SimParams
+    {
+        SimParams pp = p;
+        if (p.enableAnim)
+        {
+            std::string base = p.animFile;
+            auto dot = base.rfind ('.');
+            if (dot != std::string::npos)
+                pp.animFile = base.substr (0, dot) + "-" + suffix + base.substr (dot);
+            else
+                pp.animFile = base + "-" + suffix + ".xml";
+        }
+        return pp;
+    };
 
     if (mode == 5)
     {
         std::cout << "  Running all four protocols...\n\n";
         std::vector<SimResults> allResults;
 
-        for (int m = 1; m <= 4; ++m)
+        std::vector<std::pair<int, std::string>> modes = {
+            {1, "dctcp"}, {2, "d2tcp"}, {3, "sdnd2tcp"}, {4, "sdnd2tcpmod"}
+        };
+
+        for (auto& [m, suffix] : modes)
         {
             std::cout << "  Running mode " << m << "...\n";
-            SimResults r = Dispatch (m, p);
+            SimResults r = Dispatch (m, AnimFilename (suffix));
             PrintResult (r);
             if (!p.csvOut.empty ()) AppendCsv (r, p.csvOut);
             allResults.push_back (r);
         }
 
         PrintComparison (allResults);
+
+        if (p.enableAnim)
+        {
+            std::cout << "  NetAnim files written:\n";
+            for (auto& [m, suffix] : modes)
+            {
+                SimParams pp = AnimFilename (suffix);
+                std::cout << "    " << pp.animFile << "\n";
+            }
+            std::cout << "  Open any of them with:  NetAnim  <filename.xml>\n\n";
+        }
     }
     else
     {
         SimResults r = Dispatch (mode, p);
         PrintResult (r);
         if (!p.csvOut.empty ()) AppendCsv (r, p.csvOut);
+
+        if (p.enableAnim)
+            std::cout << "  NetAnim file written: " << p.animFile << "\n"
+                      << "  Open with:  NetAnim " << p.animFile << "\n\n";
     }
 
     return 0;
