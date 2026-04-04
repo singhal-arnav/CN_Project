@@ -1,7 +1,20 @@
-venv/
+*.o
 
+venv/
 __pycache__/
+
+# Ignore NetAnim build artifacts
+simulator/netanim-3.109/*.o
+simulator/netanim-3.109/moc_*
+simulator/netanim-3.109/*.moc
+simulator/netanim-3.109/qrc_*
+simulator/netanim-3.109/Makefile
+simulator/netanim-3.109/.qmake.stash
+simulator/netanim-3.109/NetAnim
+
+# Ignore ns-3 build artifacts
+simulator/ns-3.39/cmake-cache/
 simulator/ns-3.39/build/
-simulator/ns-3.39/cmake_cache/
-cmake_cache/
-.lock-ns3_linux_build
+
+# Ignore ns-3 build lockfiles
+simulator/ns-3.39/.lock-ns3*
