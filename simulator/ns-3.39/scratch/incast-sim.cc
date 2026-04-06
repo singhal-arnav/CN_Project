@@ -112,6 +112,7 @@ struct PerFlowResult
     uint64_t rxPkts;
     uint64_t lostPkts;
     bool     isPriority;
+    uint64_t compliantBytes;
 };
 
 struct SimResults
@@ -149,6 +150,8 @@ struct SimResults
     // Congestion state
     double   ecnMarkedFraction;
     double   meanQueuePkts;
+    
+    double deadlineCompliantThroughputMbps;
 
     // Per-flow breakdown (for verbose output)
     std::vector<PerFlowResult> flows;
@@ -187,31 +190,26 @@ SampleQueue ()
 
 // ---------------------------------------------------------------------------
 // ECN mark counter — we tap into the RED queue's drop/mark trace
-//
-// FIX: ns-3.39 RedQueueDisc "Mark" and "Enqueue" traced callbacks carry an
-//      extra const char* reason argument.  The signature must match exactly:
-//        TracedCallback<Ptr<const QueueDiscItem>, const char*>
 // ---------------------------------------------------------------------------
 static uint64_t g_ecnMarked  = 0;
 static uint64_t g_ecnTotal   = 0;
 
 static void
-TraceEcnMark (Ptr<const QueueDiscItem> /* item */, const char* /* reason */)
+TraceEcnMark (Ptr<const QueueDiscItem>, const char* /* reason */)
 {
     ++g_ecnMarked;
 }
 
 static void
-TraceEnqueue (Ptr<const QueueDiscItem> /* item */, const char* /* reason */)
+TraceEnqueue (Ptr<const QueueDiscItem>)
 {
     ++g_ecnTotal;
 }
 
 // ---------------------------------------------------------------------------
-// Flow start/finish time tracking for FCT calculation
+// Flow start/finish time tracking (post-hoc via FlowMonitor end times)
 // ---------------------------------------------------------------------------
 static std::vector<double> g_flowStartTimes;  // indexed by sender index
-static std::vector<double> g_flowFinishTimes; // -1 means not finished
 
 // ---------------------------------------------------------------------------
 // Build the many-to-one topology
@@ -255,7 +253,7 @@ BuildTopology (const SimParams&      p,
     QueueDiscContainer qdiscs = tch.Install (bottleneckDevs.Get (0));
     g_bottleneckQd = qdiscs.Get (0);
 
-    // Connect traces — signatures now include the mandatory const char* reason arg
+    // Connect traces
     g_bottleneckQd->TraceConnectWithoutContext ("Mark",    MakeCallback (&TraceEcnMark));
     g_bottleneckQd->TraceConnectWithoutContext ("Enqueue", MakeCallback (&TraceEnqueue));
 
@@ -319,13 +317,20 @@ LaunchSenders (const SimParams&     p,
                const std::string&   congOpsClass)
 {
     const uint16_t port     = 9000;
-    uint32_t       rateBps  = SendRateBps (p);
+    DataRate accessRate (p.accessBw); // Use the full 1Gbps access rate
+    uint32_t rateBps = accessRate.GetBitRate ();
+    if (p.mixedWorkload || p.loadFraction < 0.99) 
+    {
+        rateBps = SendRateBps (p); 
+    }
+    else 
+    {
+        DataRate accessRate (p.accessBw); 
+        rateBps = accessRate.GetBitRate (); 
+    }
 
-    g_flowStartTimes.resize  (p.nSenders, 0.0);
-    g_flowFinishTimes.resize (p.nSenders, -1.0);
+    g_flowStartTimes.resize (p.nSenders, 0.0);
 
-    // When flowSizeKB > 0 and not mixed, we use OnOff limited by MaxBytes.
-    // When flowSizeKB == 0, unlimited bulk send.
     uint32_t baseSizeBytes  = p.flowSizeKB * 1024;
     uint32_t shortSizeBytes = 10  * 1024;   // 10 KB
     uint32_t longSizeBytes  = 1000 * 1024;  // 1 MB
@@ -422,10 +427,14 @@ CollectStats (const SimParams&    p,
     double   totJitterSum = 0.0;
     uint64_t totRxPkts    = 0;
     uint64_t totBytes     = 0;
+    uint64_t totCompliantBytes = 0;
     uint32_t missedCount  = 0;
-
     uint32_t flowIdx = 0;
+    
+    PerFlowResult pfr;
+    pfr.compliantBytes = 0;
     for (auto& kv : stats)
+    
     {
         const FlowMonitor::FlowStats& fs = kv.second;
         Ipv4FlowClassifier::FiveTuple ft = classifier->FindFlow (kv.first);
@@ -450,6 +459,15 @@ CollectStats (const SimParams&    p,
             double endSec = fs.timeLastRxPacket.GetSeconds ();
             fctMs = (endSec - startSec) * 1000.0;
             fctSamples.push_back (fctMs);
+        }
+        
+        bool finishedOnTime = (fctMs > 0 && fctMs <= p.deadlineMs);
+    
+        if (finishedOnTime) {
+            totCompliantBytes += fs.rxBytes;
+            pfr.compliantBytes = fs.rxBytes;
+        } else {
+            pfr.compliantBytes = 0;
         }
 
         bool missed = false;
@@ -481,7 +499,8 @@ CollectStats (const SimParams&    p,
 
             // Synthesise delay samples for percentile estimation
             // Using normal approximation around per-flow mean
-            for (uint32_t k = 0; k < std::min ((uint64_t)fs.rxPackets, (uint64_t)200); ++k)
+            uint32_t sampleCap = (fs.rxPackets < 200u) ? fs.rxPackets : 200u;
+            for (uint32_t k = 0; k < sampleCap; ++k)
             {
                 double sample = flowDelayMs;
                 if (sigma > 0.0)
@@ -498,7 +517,6 @@ CollectStats (const SimParams&    p,
             }
         }
 
-        PerFlowResult pfr;
         pfr.flowId         = flowIdx;
         pfr.fctMs          = fctMs;
         pfr.missedDeadline = missed;
@@ -536,6 +554,7 @@ CollectStats (const SimParams&    p,
 
     // Throughput and utilisation
     res.throughputMbps = (totBytes * 8.0) / (simEndTime * 1e6);
+    res.deadlineCompliantThroughputMbps = (totCompliantBytes * 8.0) / (simEndTime * 1e6);
 
     // Parse bottleneck BW for utilisation calculation
     double bwBps = 100e6;
@@ -577,7 +596,7 @@ AppendCsv (const SimResults& r, const std::string& path, uint32_t ecnThreshold)
 
     if (writeHeader)
         f << "protocol,nSenders,deadlineMs,loadFraction,ecnThreshold,mixedWorkload,"
-          << "throughputMbps,linkUtilisation,"
+          << "throughputMbps,deadlineCompliantThroughputMbps,linkUtilisation,"
           << "meanDelayMs,p95DelayMs,p99DelayMs,meanJitterMs,"
           << "meanFctMs,p95FctMs,p99FctMs,deadlineMissRate,"
           << "txPackets,rxPackets,lostPackets,pdr,"
@@ -591,6 +610,7 @@ AppendCsv (const SimResults& r, const std::string& path, uint32_t ecnThreshold)
       << ecnThreshold        << ","
       << (r.mixedWorkload ? 1 : 0) << ","
       << r.throughputMbps    << ","
+      << r.deadlineCompliantThroughputMbps << ","
       << r.linkUtilisation   << ","
       << r.meanDelayMs       << ","
       << r.p95DelayMs        << ","
@@ -622,6 +642,7 @@ PrintResult (const SimResults& r, const SimParams& p)
     std::cout << std::fixed << std::setprecision (2);
     std::cout << "  Throughput        " << r.throughputMbps  << " Mbps"
               << "  (link util " << r.linkUtilisation << "%)\n";
+    std::cout << "  Compliant Tp      " << r.deadlineCompliantThroughputMbps << " Mbps (Before Deadline)\n";
     std::cout << std::setprecision (3);
     std::cout << "  Mean Delay        " << r.meanDelayMs   << " ms"
               << "  P95=" << r.p95DelayMs << "  P99=" << r.p99DelayMs << "\n";
@@ -646,15 +667,15 @@ PrintResult (const SimResults& r, const SimParams& p)
                   << std::setw (12) << "Delay(ms)"
                   << std::setw (10) << "Lost"
                   << "Priority\n";
-        for (const auto& fl : r.flows)
+        for (const auto& f : r.flows)
         {
             std::cout << "  "
-                      << std::setw (8)  << fl.flowId
-                      << std::setw (10) << (fl.fctMs < 0 ? -1.0 : fl.fctMs)
-                      << std::setw (10) << (fl.missedDeadline ? "YES" : "no")
-                      << std::setw (12) << fl.delayMs
-                      << std::setw (10) << fl.lostPkts
-                      << (fl.isPriority ? "PRIORITY" : "standard") << "\n";
+                      << std::setw (8)  << f.flowId
+                      << std::setw (10) << (f.fctMs < 0 ? -1.0 : f.fctMs)
+                      << std::setw (10) << (f.missedDeadline ? "YES" : "no")
+                      << std::setw (12) << f.delayMs
+                      << std::setw (10) << f.lostPkts
+                      << (f.isPriority ? "PRIORITY" : "standard") << "\n";
         }
     }
     std::cout << "\n";

@@ -52,8 +52,6 @@ echo "Results     : $RESULTS_DIR"
 echo "NetAnim XML : $ANIM_DIR"
 echo ""
 
-cp "$SCRIPT_DIR/$SIM_NAME.cc" "$NS3_ROOT/scratch/$SIM_NAME.cc"
-
 echo "Building..."
 cd "$NS3_ROOT"
 ./ns3 build scratch/$SIM_NAME 2>&1 | tail -5
