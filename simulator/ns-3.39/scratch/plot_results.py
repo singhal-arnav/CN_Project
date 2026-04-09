@@ -11,36 +11,30 @@ Usage:
 Figures produced
 ----------------
 EXP 1 — Sender-count sweep (incast severity):
-    fig1_throughput_vs_senders.png
-    fig2_delay_vs_senders.png          (mean + P95 + P99)
-    fig3_jitter_vs_senders.png
-    fig4_deadline_miss_vs_senders.png
-    fig5_fct_vs_senders.png            (mean + P95 + P99)
-    fig6_pdr_vs_senders.png
-    fig7_ecn_queue_vs_senders.png      (ECN mark fraction + mean queue)
+    fig1_deadline_miss_vs_senders.png
+    fig2_compliant_throughput_vs_senders.png
+    fig3_fct_vs_senders.png             (mean + P95–P99 band)
+    fig4_loss_vs_senders.png
+    fig5_ecn_queue_vs_senders.png       (ECN mark fraction + mean queue)
 
 EXP 2 — Deadline sweep:
-    fig8_miss_rate_vs_deadline.png
-    fig9_fct_vs_deadline.png
+    fig10_miss_rate_vs_deadline.png
+    fig11_fct_vs_deadline.png
 
 EXP 3 — Load sweep:
-    fig10_throughput_vs_load.png
-    fig11_delay_vs_load.png
-    fig12_miss_rate_vs_load.png
+    fig6_throughput_vs_load.png
+    fig7_miss_rate_vs_load.png
 
 EXP 4 — ECN threshold K sweep:
-    fig13_throughput_vs_ecn.png
-    fig14_delay_vs_ecn.png
+    fig8_miss_rate_vs_ecn.png
+    fig9_fct_vs_ecn.png
 
 EXP 5 — Mixed workload:
-    fig15_mixed_fct_vs_senders.png
-    fig16_mixed_miss_vs_senders.png
+    fig12_mixed_fct_vs_senders.png
+    fig13_mixed_miss_vs_senders.png
 
 EXP 6 — Baseline bar chart summary:
-    fig17_baseline_summary.png
-
-Additionally:
-    fig18_utilisation_vs_load.png      (link utilisation efficiency across loads)
+    fig14_baseline_summary.png
 """
 
 import argparse
@@ -243,54 +237,40 @@ def main():
         x_col  = "nSenders"
         xlabel = "Number of Senders (N)"
 
-        # Fig 1 — Throughput
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df1, x_col, "throughputMbps",
-                  xlabel, "Throughput (Mbps)",
-                  "Throughput vs Incast Severity")
-        save(fig, os.path.join(odir, "fig1_throughput_vs_senders.png"))
-
-        # Fig 2 — Delay with P99 shading
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot_with_band(ax, df1, x_col,
-                            "meanDelayMs", "p95DelayMs", "p99DelayMs",
-                            xlabel, "End-to-End Delay (ms)",
-                            "Mean & P99 Delay vs Incast Severity")
-        save(fig, os.path.join(odir, "fig2_delay_vs_senders.png"))
-
-        # Fig 3 — Jitter
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df1, x_col, "meanJitterMs",
-                  xlabel, "Mean Jitter (ms)",
-                  "Jitter vs Incast Severity")
-        save(fig, os.path.join(odir, "fig3_jitter_vs_senders.png"))
-
-        # Fig 4 — Deadline miss rate
+        # Fig 1 — Deadline miss rate
         fig, ax = plt.subplots(figsize=(7, 4.2))
         line_plot(ax, df1, x_col, "deadlineMissRate",
                   xlabel, "Deadline Miss Rate",
                   "Deadline Miss Rate vs Incast Severity",
                   pct_formatter=True)
         ax.set_ylim(bottom=0)
-        save(fig, os.path.join(odir, "fig4_deadline_miss_vs_senders.png"))
+        save(fig, os.path.join(odir, "fig1_deadline_miss_vs_senders.png"))
 
-        # Fig 5 — FCT with P99 shading
+        # Fig 2 — Compliant throughput
+        if "deadlineCompliantThroughputMbps" in df1.columns:
+            fig, ax = plt.subplots(figsize=(7, 4.2))
+            line_plot(ax, df1, x_col, "deadlineCompliantThroughputMbps",
+                      xlabel, "On-Time Throughput (Mbps)",
+                      "Deadline-Compliant Throughput vs Incast Severity")
+            save(fig, os.path.join(odir, "fig2_compliant_throughput_vs_senders.png"))
+
+        # Fig 3 — FCT with P99 shading
         if "meanFctMs" in df1.columns:
             fig, ax = plt.subplots(figsize=(7, 4.2))
             line_plot_with_band(ax, df1, x_col,
                                 "meanFctMs", "p95FctMs", "p99FctMs",
                                 xlabel, "Flow Completion Time (ms)",
                                 "Mean & P99 FCT vs Incast Severity")
-            save(fig, os.path.join(odir, "fig5_fct_vs_senders.png"))
+            save(fig, os.path.join(odir, "fig3_fct_vs_senders.png"))
 
-        # Fig 6 — PDR
+        # Fig 4 — Packet loss
         fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df1, x_col, "pdr",
-                  xlabel, "Packet Delivery Ratio (%)",
-                  "PDR vs Incast Severity")
-        save(fig, os.path.join(odir, "fig6_pdr_vs_senders.png"))
+        line_plot(ax, df1, x_col, "lostPackets",
+                  xlabel, "Lost Packets",
+                  "Packet Loss vs Incast Severity")
+        save(fig, os.path.join(odir, "fig4_loss_vs_senders.png"))
 
-        # Fig 7 — ECN mark fraction + queue occupancy (twin-axis)
+        # Fig 5 — ECN mark fraction + queue occupancy (twin-axis)
         if "ecnMarkedFraction" in df1.columns:
             fig, ax1 = plt.subplots(figsize=(7, 4.2))
             ax2 = ax1.twinx()
@@ -312,7 +292,7 @@ def main():
             ax1.legend(loc="upper left")
             ax1.spines["top"].set_visible(False)
             ax2.spines["top"].set_visible(False)
-            save(fig, os.path.join(odir, "fig7_ecn_queue_vs_senders.png"))
+            save(fig, os.path.join(odir, "fig5_ecn_queue_vs_senders.png"))
 
     # ------------------------------------------------------------------ #
     # EXP 2: Deadline sweep                                               #
@@ -329,7 +309,7 @@ def main():
                   pct_formatter=True)
         ax.invert_xaxis()   # tighter deadlines on the left = harder
         ax.set_xlabel("Deadline (ms)  [ tight → relaxed ]")
-        save(fig, os.path.join(odir, "fig8_miss_rate_vs_deadline.png"))
+        save(fig, os.path.join(odir, "fig10_miss_rate_vs_deadline.png"))
 
         # Fig 9 — FCT P99 vs deadline
         if "p99FctMs" in df2.columns:
@@ -339,7 +319,7 @@ def main():
                       "P99 Flow Completion Time (ms)",
                       "Tail FCT vs Deadline Value")
             ax.invert_xaxis()
-            save(fig, os.path.join(odir, "fig9_fct_vs_deadline.png"))
+            save(fig, os.path.join(odir, "fig11_fct_vs_deadline.png"))
 
     # ------------------------------------------------------------------ #
     # EXP 3: Load sweep                                                   #
@@ -348,7 +328,7 @@ def main():
         x_col  = "loadFraction"
         xlabel = "Offered Load (fraction of bottleneck capacity)"
 
-        # Fig 10 — Throughput vs load
+        # Fig 6 — Throughput vs load
         fig, ax = plt.subplots(figsize=(7, 4.2))
         line_plot(ax, df3, x_col, "throughputMbps",
                   xlabel, "Throughput (Mbps)",
@@ -359,17 +339,9 @@ def main():
         ax.plot([l for l in loads], [l * bw_ref for l in loads],
                 "k--", linewidth=1.2, alpha=0.4, label="Ideal (no loss)")
         ax.legend()
-        save(fig, os.path.join(odir, "fig10_throughput_vs_load.png"))
+        save(fig, os.path.join(odir, "fig6_throughput_vs_load.png"))
 
-        # Fig 11 — Delay vs load
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot_with_band(ax, df3, x_col,
-                            "meanDelayMs", "p95DelayMs", "p99DelayMs",
-                            xlabel, "End-to-End Delay (ms)",
-                            "Mean & P99 Delay vs Network Load")
-        save(fig, os.path.join(odir, "fig11_delay_vs_load.png"))
-
-        # Fig 12 — Deadline miss vs load
+        # Fig 7 — Deadline miss vs load
         fig, ax = plt.subplots(figsize=(7, 4.2))
         line_plot(ax, df3, x_col, "deadlineMissRate",
                   xlabel, "Deadline Miss Rate",
@@ -379,18 +351,7 @@ def main():
         ax.axvspan(0.75, 1.0, color="salmon", alpha=0.10,
                    label="High-congestion zone (>75%)")
         ax.legend()
-        save(fig, os.path.join(odir, "fig12_miss_rate_vs_load.png"))
-
-        # Fig 18 — Link utilisation efficiency vs load
-        if "linkUtilisation" in df3.columns:
-            fig, ax = plt.subplots(figsize=(7, 4.2))
-            line_plot(ax, df3, x_col, "linkUtilisation",
-                      xlabel, "Link Utilisation (%)",
-                      "Link Utilisation vs Network Load")
-            ax.plot([l for l in loads], [l * 100 for l in loads],
-                    "k--", linewidth=1.2, alpha=0.4, label="Ideal (100% efficiency)")
-            ax.legend()
-            save(fig, os.path.join(odir, "fig18_utilisation_vs_load.png"))
+        save(fig, os.path.join(odir, "fig7_miss_rate_vs_load.png"))
 
     # ------------------------------------------------------------------ #
     # EXP 4: ECN threshold K sweep                                        #
@@ -399,19 +360,20 @@ def main():
         x_col  = "ecnThreshold"
         xlabel = "ECN Threshold K (packets)"
 
-        # Fig 13 — Throughput vs K
+        # Fig 8 — Deadline miss rate vs K
         fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df4, x_col, "throughputMbps",
-                  xlabel, "Throughput (Mbps)",
-                  "Throughput vs ECN Threshold K")
-        save(fig, os.path.join(odir, "fig13_throughput_vs_ecn.png"))
+        line_plot(ax, df4, x_col, "deadlineMissRate",
+                  xlabel, "Deadline Miss Rate",
+                  "Deadline Miss Rate vs ECN Threshold K",
+                  pct_formatter=True)
+        save(fig, os.path.join(odir, "fig8_miss_rate_vs_ecn.png"))
 
-        # Fig 14 — Delay vs K
+        # Fig 9 — FCT vs K
         fig, ax = plt.subplots(figsize=(7, 4.2))
         line_plot(ax, df4, x_col, "meanDelayMs",
                   xlabel, "Mean Delay (ms)",
                   "Mean Delay vs ECN Threshold K")
-        save(fig, os.path.join(odir, "fig14_delay_vs_ecn.png"))
+        save(fig, os.path.join(odir, "fig9_fct_vs_ecn.png"))
 
     # ------------------------------------------------------------------ #
     # EXP 5: Mixed workload                                               #
@@ -428,7 +390,7 @@ def main():
                                 xlabel, "Flow Completion Time (ms)",
                                 "Mixed Workload: FCT vs Senders\n"
                                 "(50% short 10 KB + 50% long 1 MB)")
-            save(fig, os.path.join(odir, "fig15_mixed_fct_vs_senders.png"))
+            save(fig, os.path.join(odir, "fig12_mixed_fct_vs_senders.png"))
 
         # Fig 16 — Deadline miss rate in mixed workload
         fig, ax = plt.subplots(figsize=(7, 4.2))
@@ -437,23 +399,19 @@ def main():
                   "Mixed Workload: Deadline Miss Rate vs Senders\n"
                   "(50% short 10 KB + 50% long 1 MB)",
                   pct_formatter=True)
-        save(fig, os.path.join(odir, "fig16_mixed_miss_vs_senders.png"))
+        save(fig, os.path.join(odir, "fig13_mixed_miss_vs_senders.png"))
 
     # ------------------------------------------------------------------ #
     # EXP 6: Baseline bar-chart summary                                   #
     # ------------------------------------------------------------------ #
     if not df6.empty:
         metric_specs = [
-            ("throughputMbps",   "Throughput (Mbps)",         False),
-            ("deadlineCompliantThroughputMbps", "Compliant Throughput (Mbps)", False),
-            ("meanDelayMs",      "Mean Delay (ms)",           False),
-            ("p99DelayMs",       "P99 Delay (ms)",            False),
-            ("meanJitterMs",     "Mean Jitter (ms)",          False),
-            ("meanFctMs",        "Mean FCT (ms)",             False),
-            ("p99FctMs",         "P99 FCT (ms)",              False),
-            ("deadlineMissRate", "Deadline Miss Rate",        True),
-            ("pdr",              "PDR (%)",                   False),
-            ("lostPackets",      "Lost Packets",              False),
+            ("deadlineMissRate",                  "Deadline Miss Rate",         True),
+            ("deadlineCompliantThroughputMbps",   "Compliant Throughput (Mbps)", False),
+            ("meanFctMs",                         "Mean FCT (ms)",              False),
+            ("p99FctMs",                          "P99 FCT (ms)",               False),
+            ("lostPackets",                       "Lost Packets",               False),
+            ("pdr",                               "PDR (%)",                    False),
         ]
         # Filter to columns that actually exist
         metric_specs = [(c, l, s) for c, l, s in metric_specs
@@ -476,7 +434,7 @@ def main():
         for ax in axes.flat[len(metric_specs):]:
             ax.set_visible(False)
 
-        save(fig, os.path.join(odir, "fig17_baseline_summary.png"))
+        save(fig, os.path.join(odir, "fig14_baseline_summary.png"))
 
     # ------------------------------------------------------------------ #
     # Print summary table to stdout
@@ -484,8 +442,8 @@ def main():
     if not df6.empty:
         print("\n  Baseline Summary (N=20, DL=200ms, load=80%, K=20)")
         print("  " + "-" * 72)
-        cols = ["protocol", "throughputMbps", "deadlineCompliantThroughputMbps", "meanDelayMs",
-                "p99DelayMs", "deadlineMissRate", "pdr"]
+        cols = ["protocol", "deadlineMissRate", "deadlineCompliantThroughputMbps",
+                "meanFctMs", "p99FctMs", "lostPackets", "pdr"]
         cols = [c for c in cols if c in df6.columns]
         summary = df6[cols].copy()
         if "deadlineMissRate" in summary.columns:

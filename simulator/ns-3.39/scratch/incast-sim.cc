@@ -1,5 +1,4 @@
 /*
- * unified-incast-sim.cc
  *
  * Research-grade ns-3 simulation for evaluating:
  *   DCTCP, D2TCP, SDN-D2TCP, SDN-D2TCP-MOD
@@ -317,9 +316,8 @@ LaunchSenders (const SimParams&     p,
                const std::string&   congOpsClass)
 {
     const uint16_t port     = 9000;
-    DataRate accessRate (p.accessBw); // Use the full 1Gbps access rate
-    uint32_t rateBps = accessRate.GetBitRate ();
-    if (p.mixedWorkload || p.loadFraction < 0.99) 
+    uint32_t rateBps = SendRateBps (p);
+    /*if (p.mixedWorkload || p.loadFraction < 0.99) 
     {
         rateBps = SendRateBps (p); 
     }
@@ -327,7 +325,7 @@ LaunchSenders (const SimParams&     p,
     {
         DataRate accessRate (p.accessBw); 
         rateBps = accessRate.GetBitRate (); 
-    }
+    }*/
 
     g_flowStartTimes.resize (p.nSenders, 0.0);
 
