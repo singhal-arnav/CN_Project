@@ -2,39 +2,40 @@
 """
 plot_results.py
 ---------------
-Reads the CSV files produced by run_sweeps.sh and generates
-publication-quality comparison figures for the SDN-D2TCP evaluation.
+Visualise the SDN-D2TCP evaluation suite.  Metrics are organised into four
+categories used throughout the pipeline:
+
+  1. Flow Completion Performance  (FCT, deadline success, compliant tput)
+  2. Delay & Latency               (queue occupancy, end-to-end delay)
+  3. Throughput & Utilisation      (incast goodput, BG goodput, link util)
+  4. Reliability & Stability       (loss rate, queue oscillation, ECN)
+
+For each experiment we emit:
+  * <exp>_cat<k>_<category>.png    one figure per category, one subplot per
+                                   metric in that category, four protocol
+                                   curves overlaid
+  * <exp>_summary.png              big grid of every metric (all categories)
+  * <exp>_metrics.csv              wide format (metric x protocol) for
+                                   easy spreadsheet inspection
+
+Plus two cross-experiment artefacts:
+  * divergence_overview.csv        every (experiment, metric) ranked by how
+                                   strongly the four protocols disagree
+                                   (max coefficient-of-variation across
+                                   sweep points).  Useful to spot which
+                                   metrics actually expose differences.
+  * divergence_overview.png        bar chart of the same.
 
 Usage:
-    python3 plot_results.py [--results-dir results/] [--out-dir results/figures/]
+    python3 plot_results.py --results-dir results/ --out-dir results/figures/
 
-Figures produced
-----------------
-EXP 1 — Sender-count sweep (incast severity):
-    fig1_deadline_miss_vs_senders.png
-    fig2_compliant_throughput_vs_senders.png
-    fig3_fct_vs_senders.png             (mean + P95–P99 band)
-    fig4_loss_vs_senders.png
-    fig5_ecn_queue_vs_senders.png       (ECN mark fraction + mean queue)
-
-EXP 2 — Deadline sweep:
-    fig10_miss_rate_vs_deadline.png
-    fig11_fct_vs_deadline.png
-
-EXP 3 — Load sweep:
-    fig6_throughput_vs_load.png
-    fig7_miss_rate_vs_load.png
-
-EXP 4 — ECN threshold K sweep:
-    fig8_miss_rate_vs_ecn.png
-    fig9_fct_vs_ecn.png
-
-EXP 5 — Mixed workload:
-    fig12_mixed_fct_vs_senders.png
-    fig13_mixed_miss_vs_senders.png
-
-EXP 6 — Baseline bar chart summary:
-    fig14_baseline_summary.png
+Inputs (produced by run_sweeps.sh):
+    results/exp1_senders.csv     sweep var: nSenders
+    results/exp2_deadline.csv    sweep var: deadlineMs
+    results/exp3_load.csv        sweep var: loadFraction
+    results/exp4_ecn.csv         sweep var: ecnThreshold
+    results/exp5_mixed.csv       sweep var: nSenders (mixed workload)
+    results/exp6_baseline.csv    single point per protocol
 """
 
 import argparse
@@ -42,420 +43,432 @@ import os
 import sys
 
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import matplotlib.ticker as mticker
-import matplotlib.patches as mpatches
 import numpy as np
 import pandas as pd
 
+
 # ---------------------------------------------------------------------------
-# Style constants
+# Protocol palette
 # ---------------------------------------------------------------------------
-PROTOCOLS  = ["dctcp", "d2tcp", "sdnd2tcp", "sdnd2tcpmod"]
-LABELS     = {
+PROTOCOLS = ["dctcp", "d2tcp", "sdnd2tcp", "sdnd2tcpmod"]
+PROTOCOL_LABEL = {
     "dctcp":       "DCTCP",
     "d2tcp":       "D2TCP",
     "sdnd2tcp":    "SDN-D2TCP",
     "sdnd2tcpmod": "SDN-D2TCP-Mod",
 }
-COLORS = {
-    "dctcp":       "#4878d0",
-    "d2tcp":       "#ee854a",
-    "sdnd2tcp":    "#6acc65",
-    "sdnd2tcpmod": "#d65f5f",
+PROTOCOL_COLOR = {
+    "dctcp":       "#1f77b4",
+    "d2tcp":       "#2ca02c",
+    "sdnd2tcp":    "#d62728",
+    "sdnd2tcpmod": "#9467bd",
 }
-MARKERS = {
+PROTOCOL_MARKER = {
     "dctcp":       "o",
     "d2tcp":       "s",
     "sdnd2tcp":    "^",
     "sdnd2tcpmod": "D",
 }
-LINESTYLES = {
-    "dctcp":       "-",
-    "d2tcp":       "--",
-    "sdnd2tcp":    "-.",
-    "sdnd2tcpmod": ":",
+
+
+# ---------------------------------------------------------------------------
+# Metric metadata
+#
+# Each entry holds:
+#   pretty_name  - title-case display name
+#   unit         - axis label suffix
+#   direction    - "lower" or "higher" (better)
+#   category     - 1..4 per the four-category taxonomy
+# ---------------------------------------------------------------------------
+METRICS = {
+    # 1. Flow Completion Performance
+    "meanFctMs":                       ("Mean FCT",                  "ms",       "lower",  1),
+    "p95FctMs":                        ("P95 FCT",                   "ms",       "lower",  1),
+    "p99FctMs":                        ("P99 FCT",                   "ms",       "lower",  1),
+    "deadlineMissRate":                ("Deadline Miss Rate",        "fraction", "lower",  1),
+    "timeLimitSuccessRate":            ("Time-Limit Success Rate",   "fraction", "higher", 1),
+    "deadlineCompliantThroughputMbps": ("Deadline-Compliant Tput",   "Mbps",     "higher", 1),
+
+    # 2. Delay & Latency
+    "meanQueuePkts":                   ("Mean Queue Occupancy",      "pkts",     "lower",  2),
+    "p99QueuePkts":                    ("P99 Queue Occupancy",       "pkts",     "lower",  2),
+    "meanDelayMs":                     ("Mean E2E Delay",            "ms",       "lower",  2),
+    "p95DelayMs":                      ("P95 E2E Delay",             "ms",       "lower",  2),
+    "p99DelayMs":                      ("P99 E2E Delay",             "ms",       "lower",  2),
+    "meanJitterMs":                    ("Mean Jitter",               "ms",       "lower",  2),
+
+    # 3. Throughput & Utilisation
+    "throughputMbps":                  ("Incast Goodput",            "Mbps",     "higher", 3),
+    "bgThroughputMbps":                ("Background Goodput",        "Mbps",     "higher", 3),
+    "linkUtilisation":                 ("Bottleneck Link Util.",     "%",        "higher", 3),
+
+    # 4. Reliability & Stability
+    "pdr":                             ("Packet Delivery Ratio",     "%",        "higher", 4),
+    "packetLossRate":                  ("Packet Loss Rate",          "fraction", "lower",  4),
+    "lostPackets":                     ("Lost Packets",              "count",    "lower",  4),
+    "queueStdDevPkts":                 ("Queue Oscillation (stddev)","pkts",     "lower",  4),
+    "ecnMarkedFraction":               ("ECN Mark Fraction",         "fraction", "neutral",4),
 }
 
-plt.rcParams.update({
-    "font.family":        "DejaVu Sans",
-    "font.size":          11,
-    "axes.spines.top":    False,
-    "axes.spines.right":  False,
-    "axes.grid":          True,
-    "grid.alpha":         0.3,
-    "grid.linestyle":     "--",
-    "legend.framealpha":  0.8,
-    "legend.fontsize":    9,
-    "figure.dpi":         150,
-    "lines.linewidth":    2.0,
-    "lines.markersize":   6,
-})
+CATEGORY_NAMES = {
+    1: "Flow Completion Performance",
+    2: "Delay & Latency",
+    3: "Throughput & Utilisation",
+    4: "Reliability & Stability",
+}
+
+# Sweep-axis information per experiment.
+EXPERIMENTS = {
+    "exp1_senders":  ("nSenders",     "Number of Concurrent Senders",            False),
+    "exp2_deadline": ("deadlineMs",   "Per-Flow Deadline (ms)",                  False),
+    "exp3_load":     ("loadFraction", "Background Offered Load (fraction)",      False),
+    "exp4_ecn":      ("ecnThreshold", "ECN Marking Threshold K (packets)",       False),
+    "exp5_mixed":    ("nSenders",     "Number of Concurrent Senders (mixed wl)", False),
+    "exp6_baseline": (None,           "Baseline @ N=20, DL=200ms, K=2",          True),
+}
 
 
 # ---------------------------------------------------------------------------
-# I/O helpers
+# CSV loading
 # ---------------------------------------------------------------------------
-def load(path):
+def load_csv(path):
     if not os.path.exists(path):
-        print(f"  [warn] {path} not found — skipping related figures.")
-        return pd.DataFrame()
+        return None
     df = pd.read_csv(path)
-    df.columns = df.columns.str.strip()
-    # Normalise protocol names to lowercase
-    if "protocol" in df.columns:
-        df["protocol"] = df["protocol"].str.lower().str.strip()
+    if "protocol" not in df.columns:
+        return None
     return df
 
 
-def save(fig, path):
+def metric_columns(df):
+    """All measurable columns (skip identity ones)."""
+    skip = {"protocol", "nSenders", "deadlineMs", "loadFraction",
+            "ecnThreshold", "mixedWorkload"}
+    return [c for c in df.columns if c not in skip and c in METRICS]
+
+
+# ---------------------------------------------------------------------------
+# Per-experiment figures
+# ---------------------------------------------------------------------------
+def plot_category(df, sweep_col, sweep_label, category_id, out_path,
+                  exp_label):
+    """One figure for one category: small grid of subplots, one per metric
+    in that category, every subplot has all four protocol curves."""
+    cat_metrics = [m for m in metric_columns(df)
+                   if METRICS[m][3] == category_id]
+    if not cat_metrics:
+        return
+
+    n = len(cat_metrics)
+    cols = min(3, n)
+    rows = (n + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(5.5 * cols, 4.0 * rows),
+                             squeeze=False)
+
+    for idx, metric in enumerate(cat_metrics):
+        ax = axes[idx // cols][idx % cols]
+        pretty, unit, direction, _ = METRICS[metric]
+        for proto in PROTOCOLS:
+            sub = df[df["protocol"] == proto].sort_values(sweep_col)
+            if sub.empty:
+                continue
+            ax.plot(sub[sweep_col], sub[metric],
+                    marker=PROTOCOL_MARKER[proto],
+                    color=PROTOCOL_COLOR[proto],
+                    linewidth=1.8, markersize=6,
+                    label=PROTOCOL_LABEL[proto])
+        ax.set_title(pretty, fontsize=11)
+        ax.set_xlabel(sweep_label, fontsize=9)
+        ax.set_ylabel(unit, fontsize=9)
+        ax.grid(True, linestyle=":", alpha=0.6)
+        if direction != "neutral":
+            ax.text(0.02, 0.98, f"({direction} is better)",
+                    transform=ax.transAxes, fontsize=8, va="top",
+                    color="#555555")
+
+    # Hide unused panels.
+    for idx in range(n, rows * cols):
+        axes[idx // cols][idx % cols].set_visible(False)
+
+    # Single legend for the figure.
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False,
+               bbox_to_anchor=(0.5, -0.02))
+    fig.suptitle(f"{exp_label} -- Category {category_id}: "
+                 f"{CATEGORY_NAMES[category_id]}",
+                 fontsize=13, y=1.02)
     fig.tight_layout()
-    fig.savefig(path, bbox_inches="tight")
+    fig.savefig(out_path, dpi=140, bbox_inches="tight")
     plt.close(fig)
-    print(f"  Saved  {path}")
 
 
-# ---------------------------------------------------------------------------
-# Line plot: one series per protocol
-# ---------------------------------------------------------------------------
-def line_plot(ax, df, x_col, y_col, xlabel, ylabel, title,
-              protos=None, pct_formatter=False):
-    protos = protos or PROTOCOLS
-    for proto in protos:
-        sub = df[df["protocol"] == proto].sort_values(x_col)
-        if sub.empty:
+def plot_summary_grid(df, sweep_col, sweep_label, out_path, exp_label):
+    """Single big grid: every measurable metric as a subplot, ordered by
+    category then by name within category."""
+    cols_to_plot = sorted(metric_columns(df),
+                          key=lambda m: (METRICS[m][3], METRICS[m][0]))
+    if not cols_to_plot:
+        return
+    n = len(cols_to_plot)
+    cols = 4
+    rows = (n + cols - 1) // cols
+    fig, axes = plt.subplots(rows, cols, figsize=(5.0 * cols, 3.5 * rows),
+                             squeeze=False)
+    last_cat = None
+    for idx, metric in enumerate(cols_to_plot):
+        ax = axes[idx // cols][idx % cols]
+        pretty, unit, direction, cat_id = METRICS[metric]
+        for proto in PROTOCOLS:
+            sub = df[df["protocol"] == proto].sort_values(sweep_col)
+            if sub.empty:
+                continue
+            ax.plot(sub[sweep_col], sub[metric],
+                    marker=PROTOCOL_MARKER[proto],
+                    color=PROTOCOL_COLOR[proto],
+                    linewidth=1.5, markersize=5,
+                    label=PROTOCOL_LABEL[proto])
+        title = f"[{cat_id}] {pretty}" if cat_id != last_cat else pretty
+        last_cat = cat_id
+        ax.set_title(title, fontsize=10)
+        ax.set_xlabel(sweep_label, fontsize=8)
+        ax.set_ylabel(unit, fontsize=8)
+        ax.grid(True, linestyle=":", alpha=0.6)
+        ax.tick_params(labelsize=8)
+    for idx in range(n, rows * cols):
+        axes[idx // cols][idx % cols].set_visible(False)
+
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False,
+               bbox_to_anchor=(0.5, -0.01))
+    fig.suptitle(f"{exp_label} -- All Metrics by Category", fontsize=14,
+                 y=1.01)
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=130, bbox_inches="tight")
+    plt.close(fig)
+
+
+def plot_baseline_bars(df, out_dir):
+    """Exp 6 is a single-point comparison: bar-chart per category."""
+    for cat_id, cat_name in CATEGORY_NAMES.items():
+        cat_metrics = [m for m in metric_columns(df)
+                       if METRICS[m][3] == cat_id]
+        if not cat_metrics:
             continue
-        ax.plot(sub[x_col], sub[y_col],
-                color=COLORS[proto],
-                marker=MARKERS[proto],
-                linestyle=LINESTYLES[proto],
-                label=LABELS[proto])
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title, fontsize=12, pad=8)
-    ax.legend()
-    if pct_formatter:
-        ax.yaxis.set_major_formatter(mticker.PercentFormatter(xmax=1.0))
+        n = len(cat_metrics)
+        cols = min(3, n)
+        rows = (n + cols - 1) // cols
+        fig, axes = plt.subplots(rows, cols, figsize=(5.0 * cols, 3.8 * rows),
+                                 squeeze=False)
+        for idx, metric in enumerate(cat_metrics):
+            ax = axes[idx // cols][idx % cols]
+            pretty, unit, direction, _ = METRICS[metric]
+            xs, ys, colors = [], [], []
+            for proto in PROTOCOLS:
+                sub = df[df["protocol"] == proto]
+                if sub.empty:
+                    continue
+                xs.append(PROTOCOL_LABEL[proto])
+                ys.append(float(sub[metric].iloc[0]))
+                colors.append(PROTOCOL_COLOR[proto])
+            ax.bar(xs, ys, color=colors, edgecolor="#222")
+            ax.set_title(pretty, fontsize=10)
+            ax.set_ylabel(unit, fontsize=9)
+            ax.tick_params(axis="x", labelrotation=20, labelsize=8)
+            ax.grid(True, axis="y", linestyle=":", alpha=0.6)
+            for tick_x, tick_y in zip(xs, ys):
+                ax.text(tick_x, tick_y, f" {tick_y:.3g}",
+                        ha="center", va="bottom", fontsize=8,
+                        rotation=0)
+            if direction != "neutral":
+                ax.text(0.02, 0.98, f"({direction} is better)",
+                        transform=ax.transAxes, fontsize=8, va="top",
+                        color="#555555")
+        for idx in range(n, rows * cols):
+            axes[idx // cols][idx % cols].set_visible(False)
+        fig.suptitle(f"Baseline -- Category {cat_id}: {cat_name}",
+                     fontsize=13, y=1.02)
+        fig.tight_layout()
+        fig.savefig(os.path.join(out_dir,
+                                 f"exp6_baseline_cat{cat_id}_"
+                                 f"{cat_name.lower().replace(' & ','_').replace(' ','_')}.png"),
+                    dpi=140, bbox_inches="tight")
+        plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
-# Line plot with shaded band between mean and P99
+# Wide-format CSV per experiment (metric x protocol).
 # ---------------------------------------------------------------------------
-def line_plot_with_band(ax, df, x_col, mean_col, p95_col, p99_col,
-                        xlabel, ylabel, title, protos=None):
-    protos = protos or PROTOCOLS
-    for proto in protos:
-        sub = df[df["protocol"] == proto].sort_values(x_col)
-        if sub.empty or mean_col not in sub.columns:
+def write_wide_csv(df, sweep_col, out_path):
+    cols = metric_columns(df)
+    if sweep_col is None:
+        # Single-row baseline.
+        wide = df.pivot_table(index=lambda _: "value",
+                              columns="protocol",
+                              values=cols,
+                              aggfunc="first")
+        wide.columns = [f"{m}__{p}" for m, p in wide.columns]
+        wide.to_csv(out_path)
+        return
+    wide = df.pivot_table(index=sweep_col,
+                          columns="protocol",
+                          values=cols,
+                          aggfunc="first")
+    wide.columns = [f"{m}__{p}" for m, p in wide.columns]
+    wide = wide.sort_index()
+    wide.to_csv(out_path)
+
+
+# ---------------------------------------------------------------------------
+# Cross-experiment divergence ranking.
+# ---------------------------------------------------------------------------
+def divergence_table(experiments_data):
+    """For each (experiment, metric), measure how much the four protocols
+    differ.  We use the maximum coefficient of variation across sweep
+    points (cv = stdev / max(|mean|, eps))."""
+    rows = []
+    eps = 1e-9
+    for exp_key, df in experiments_data.items():
+        if df is None or df.empty:
             continue
-        x    = sub[x_col].values
-        mean = sub[mean_col].values
-        p99  = sub[p99_col].values if p99_col in sub.columns else mean
-        ax.plot(x, mean,
-                color=COLORS[proto],
-                marker=MARKERS[proto],
-                linestyle=LINESTYLES[proto],
-                label=f"{LABELS[proto]} (mean)")
-        ax.fill_between(x, mean, p99,
-                         color=COLORS[proto], alpha=0.12,
-                         label=f"{LABELS[proto]} (P99 band)")
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title, fontsize=12, pad=8)
-    # Custom legend: only one entry per protocol
-    handles = []
-    for proto in protos:
-        patch = mpatches.Patch(color=COLORS[proto], label=LABELS[proto])
-        handles.append(patch)
-    ax.legend(handles=handles)
+        sweep_col, _, is_baseline = EXPERIMENTS[exp_key]
+        cols = metric_columns(df)
+        if is_baseline:
+            for m in cols:
+                vals = df.set_index("protocol")[m].reindex(PROTOCOLS).dropna()
+                if len(vals) < 2:
+                    continue
+                cv = vals.std(ddof=0) / max(abs(vals.mean()), eps)
+                rows.append((exp_key, METRICS[m][3], m,
+                             METRICS[m][0], float(cv)))
+        else:
+            sweep_vals = sorted(df[sweep_col].unique())
+            for m in cols:
+                cvs = []
+                for sv in sweep_vals:
+                    grp = df[df[sweep_col] == sv].set_index("protocol")[m]
+                    grp = grp.reindex(PROTOCOLS).dropna()
+                    if len(grp) < 2:
+                        continue
+                    cv = grp.std(ddof=0) / max(abs(grp.mean()), eps)
+                    cvs.append(cv)
+                if not cvs:
+                    continue
+                rows.append((exp_key, METRICS[m][3], m,
+                             METRICS[m][0], float(max(cvs))))
+    out = pd.DataFrame(rows, columns=["experiment", "category",
+                                      "metric_id", "metric", "max_cv"])
+    out = out.sort_values(["max_cv", "experiment", "metric_id"],
+                          ascending=[False, True, True])
+    return out
+
+
+def plot_divergence_overview(div_df, out_path, top_n=25):
+    if div_df.empty:
+        return
+    top = div_df.head(top_n).iloc[::-1]    # reverse so largest is at top
+    labels = [f"[{cat}] {exp.replace('exp','E')} :: {pretty}"
+              for exp, cat, pretty in zip(top["experiment"],
+                                          top["category"],
+                                          top["metric"])]
+    cat_color = {1: "#1f77b4", 2: "#ff7f0e", 3: "#2ca02c", 4: "#d62728"}
+    colors = [cat_color[c] for c in top["category"]]
+    fig, ax = plt.subplots(figsize=(11, max(4, 0.32 * len(top))))
+    ax.barh(labels, top["max_cv"], color=colors, edgecolor="#222")
+    ax.set_xlabel("Max coefficient of variation across protocols "
+                  "(higher = stronger divergence)")
+    ax.set_title(f"Top {top_n} divergent (experiment, metric) pairs",
+                 fontsize=12)
+    ax.grid(True, axis="x", linestyle=":", alpha=0.6)
+
+    # Category legend.
+    handles = [plt.Rectangle((0, 0), 1, 1, color=cat_color[c])
+               for c in sorted(cat_color)]
+    cat_labels = [f"[{c}] {CATEGORY_NAMES[c]}" for c in sorted(cat_color)]
+    ax.legend(handles, cat_labels, loc="lower right", fontsize=9)
+
+    fig.tight_layout()
+    fig.savefig(out_path, dpi=140, bbox_inches="tight")
+    plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
-# Grouped bar chart (baseline summary)
+# Pretty experiment titles for figures.
 # ---------------------------------------------------------------------------
-def grouped_bar(ax, df, y_col, ylabel, title, pct_scale=False):
-    protos = [p for p in PROTOCOLS if not df[df["protocol"] == p].empty]
-    values = []
-    for proto in protos:
-        sub = df[df["protocol"] == proto]
-        val = sub[y_col].mean() if not sub.empty else 0.0
-        values.append(val * (100.0 if pct_scale else 1.0))
-
-    x     = np.arange(len(protos))
-    width = 0.55
-    bars  = ax.bar(x, values,
-                   width=width,
-                   color=[COLORS[p] for p in protos],
-                   edgecolor="white",
-                   linewidth=0.8)
-
-    for bar, val in zip(bars, values):
-        h = bar.get_height()
-        ax.text(bar.get_x() + bar.get_width() / 2.0,
-                h * 1.015,
-                f"{val:.2f}",
-                ha="center", va="bottom", fontsize=8.5)
-
-    ax.set_xticks(x)
-    ax.set_xticklabels([LABELS[p] for p in protos],
-                       rotation=12, ha="right", fontsize=9)
-    ax.set_ylabel(ylabel)
-    ax.set_title(title, fontsize=11, pad=6)
+EXP_TITLE = {
+    "exp1_senders":  "Exp 1: Sender-count sweep",
+    "exp2_deadline": "Exp 2: Deadline-tightness sweep",
+    "exp3_load":     "Exp 3: Background load sweep",
+    "exp4_ecn":      "Exp 4: ECN-threshold sweep",
+    "exp5_mixed":    "Exp 5: Mixed workload (short+long) sender sweep",
+    "exp6_baseline": "Exp 6: Baseline single-point comparison",
+}
 
 
 # ---------------------------------------------------------------------------
-# Main
+# Driver
 # ---------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--results-dir", default="results")
-    ap.add_argument("--out-dir",     default="results/figures")
-    args = ap.parse_args()
+    p = argparse.ArgumentParser()
+    p.add_argument("--results-dir", default="results")
+    p.add_argument("--out-dir",     default="results/figures")
+    args = p.parse_args()
 
-    rdir = args.results_dir
-    odir = args.out_dir
-    os.makedirs(odir, exist_ok=True)
+    os.makedirs(args.out_dir, exist_ok=True)
 
-    # Load all experiment CSVs
-    df1 = load(os.path.join(rdir, "exp1_senders.csv"))
-    df2 = load(os.path.join(rdir, "exp2_deadline.csv"))
-    df3 = load(os.path.join(rdir, "exp3_load.csv"))
-    df4 = load(os.path.join(rdir, "exp4_ecn.csv"))
-    df5 = load(os.path.join(rdir, "exp5_mixed.csv"))
-    df6 = load(os.path.join(rdir, "exp6_baseline.csv"))
+    experiments_data = {}
+    for exp_key in EXPERIMENTS:
+        path = os.path.join(args.results_dir, f"{exp_key}.csv")
+        df = load_csv(path)
+        experiments_data[exp_key] = df
+        if df is None:
+            print(f"[skip] {path} not found", file=sys.stderr)
 
-    any_data = not all(d.empty for d in [df1, df2, df3, df4, df5, df6])
-    if not any_data:
-        print("No CSV data found. Run run_sweeps.sh first.")
-        sys.exit(1)
+    # Per-experiment figures + wide CSVs.
+    for exp_key, df in experiments_data.items():
+        if df is None or df.empty:
+            continue
+        sweep_col, sweep_label, is_baseline = EXPERIMENTS[exp_key]
+        title = EXP_TITLE[exp_key]
 
-    # ------------------------------------------------------------------ #
-    # EXP 1: Sender-count sweep                                           #
-    # ------------------------------------------------------------------ #
-    if not df1.empty:
-        x_col  = "nSenders"
-        xlabel = "Number of Senders (N)"
+        # Wide-format metric x protocol CSV.
+        write_wide_csv(df, sweep_col,
+                       os.path.join(args.out_dir, f"{exp_key}_metrics.csv"))
 
-        # Fig 1 — Deadline miss rate
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df1, x_col, "deadlineMissRate",
-                  xlabel, "Deadline Miss Rate",
-                  "Deadline Miss Rate vs Incast Severity",
-                  pct_formatter=True)
-        ax.set_ylim(bottom=0)
-        save(fig, os.path.join(odir, "fig1_deadline_miss_vs_senders.png"))
+        if is_baseline:
+            plot_baseline_bars(df, args.out_dir)
+            continue
 
-        # Fig 2 — Compliant throughput
-        if "deadlineCompliantThroughputMbps" in df1.columns:
-            fig, ax = plt.subplots(figsize=(7, 4.2))
-            line_plot(ax, df1, x_col, "deadlineCompliantThroughputMbps",
-                      xlabel, "On-Time Throughput (Mbps)",
-                      "Deadline-Compliant Throughput vs Incast Severity")
-            save(fig, os.path.join(odir, "fig2_compliant_throughput_vs_senders.png"))
+        # Per-category figures.
+        for cat_id, cat_name in CATEGORY_NAMES.items():
+            slug = cat_name.lower().replace(" & ", "_").replace(" ", "_")
+            out_path = os.path.join(args.out_dir,
+                                    f"{exp_key}_cat{cat_id}_{slug}.png")
+            plot_category(df, sweep_col, sweep_label, cat_id,
+                          out_path, title)
 
-        # Fig 3 — FCT with P99 shading
-        if "meanFctMs" in df1.columns:
-            fig, ax = plt.subplots(figsize=(7, 4.2))
-            line_plot_with_band(ax, df1, x_col,
-                                "meanFctMs", "p95FctMs", "p99FctMs",
-                                xlabel, "Flow Completion Time (ms)",
-                                "Mean & P99 FCT vs Incast Severity")
-            save(fig, os.path.join(odir, "fig3_fct_vs_senders.png"))
+        # All-metrics summary.
+        plot_summary_grid(df, sweep_col, sweep_label,
+                          os.path.join(args.out_dir,
+                                       f"{exp_key}_summary.png"),
+                          title)
 
-        # Fig 4 — Packet loss
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df1, x_col, "lostPackets",
-                  xlabel, "Lost Packets",
-                  "Packet Loss vs Incast Severity")
-        save(fig, os.path.join(odir, "fig4_loss_vs_senders.png"))
+    # Divergence overview.
+    div_df = divergence_table(experiments_data)
+    div_csv = os.path.join(args.out_dir, "divergence_overview.csv")
+    div_df.to_csv(div_csv, index=False)
+    plot_divergence_overview(div_df,
+                             os.path.join(args.out_dir,
+                                          "divergence_overview.png"))
 
-        # Fig 5 — ECN mark fraction + queue occupancy (twin-axis)
-        if "ecnMarkedFraction" in df1.columns:
-            fig, ax1 = plt.subplots(figsize=(7, 4.2))
-            ax2 = ax1.twinx()
-            for proto in PROTOCOLS:
-                sub = df1[df1["protocol"] == proto].sort_values(x_col)
-                if sub.empty: continue
-                ax1.plot(sub[x_col], sub["ecnMarkedFraction"] * 100,
-                         color=COLORS[proto], marker=MARKERS[proto],
-                         linestyle=LINESTYLES[proto],
-                         label=LABELS[proto])
-                if "meanQueuePkts" in sub.columns:
-                    ax2.plot(sub[x_col], sub["meanQueuePkts"],
-                             color=COLORS[proto], linestyle=":", alpha=0.55)
-            ax1.set_xlabel(xlabel)
-            ax1.set_ylabel("ECN Mark Fraction (%)", color="#333333")
-            ax2.set_ylabel("Mean Queue Length (pkts)", color="#777777")
-            ax1.set_title("ECN Mark Fraction & Queue Occupancy vs Incast Severity",
-                          fontsize=12, pad=8)
-            ax1.legend(loc="upper left")
-            ax1.spines["top"].set_visible(False)
-            ax2.spines["top"].set_visible(False)
-            save(fig, os.path.join(odir, "fig5_ecn_queue_vs_senders.png"))
-
-    # ------------------------------------------------------------------ #
-    # EXP 2: Deadline sweep                                               #
-    # ------------------------------------------------------------------ #
-    if not df2.empty:
-        x_col  = "deadlineMs"
-        xlabel = "Deadline (ms)"
-
-        # Fig 8 — Deadline miss rate
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df2, x_col, "deadlineMissRate",
-                  xlabel, "Deadline Miss Rate",
-                  "Deadline Miss Rate vs Deadline Value",
-                  pct_formatter=True)
-        ax.invert_xaxis()   # tighter deadlines on the left = harder
-        ax.set_xlabel("Deadline (ms)  [ tight → relaxed ]")
-        save(fig, os.path.join(odir, "fig10_miss_rate_vs_deadline.png"))
-
-        # Fig 9 — FCT P99 vs deadline
-        if "p99FctMs" in df2.columns:
-            fig, ax = plt.subplots(figsize=(7, 4.2))
-            line_plot(ax, df2, x_col, "p99FctMs",
-                      "Deadline (ms)  [ tight → relaxed ]",
-                      "P99 Flow Completion Time (ms)",
-                      "Tail FCT vs Deadline Value")
-            ax.invert_xaxis()
-            save(fig, os.path.join(odir, "fig11_fct_vs_deadline.png"))
-
-    # ------------------------------------------------------------------ #
-    # EXP 3: Load sweep                                                   #
-    # ------------------------------------------------------------------ #
-    if not df3.empty:
-        x_col  = "loadFraction"
-        xlabel = "Offered Load (fraction of bottleneck capacity)"
-
-        # Fig 6 — Throughput vs load
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df3, x_col, "throughputMbps",
-                  xlabel, "Throughput (Mbps)",
-                  "Throughput vs Network Load")
-        # Add ideal-throughput reference line
-        bw_ref = 100.0  # Mbps
-        loads  = sorted(df3[x_col].unique())
-        ax.plot([l for l in loads], [l * bw_ref for l in loads],
-                "k--", linewidth=1.2, alpha=0.4, label="Ideal (no loss)")
-        ax.legend()
-        save(fig, os.path.join(odir, "fig6_throughput_vs_load.png"))
-
-        # Fig 7 — Deadline miss vs load
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df3, x_col, "deadlineMissRate",
-                  xlabel, "Deadline Miss Rate",
-                  "Deadline Miss Rate vs Network Load",
-                  pct_formatter=True)
-        # Shade the "high congestion" region
-        ax.axvspan(0.75, 1.0, color="salmon", alpha=0.10,
-                   label="High-congestion zone (>75%)")
-        ax.legend()
-        save(fig, os.path.join(odir, "fig7_miss_rate_vs_load.png"))
-
-    # ------------------------------------------------------------------ #
-    # EXP 4: ECN threshold K sweep                                        #
-    # ------------------------------------------------------------------ #
-    if not df4.empty:
-        x_col  = "ecnThreshold"
-        xlabel = "ECN Threshold K (packets)"
-
-        # Fig 8 — Deadline miss rate vs K
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df4, x_col, "deadlineMissRate",
-                  xlabel, "Deadline Miss Rate",
-                  "Deadline Miss Rate vs ECN Threshold K",
-                  pct_formatter=True)
-        save(fig, os.path.join(odir, "fig8_miss_rate_vs_ecn.png"))
-
-        # Fig 9 — FCT vs K
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df4, x_col, "meanDelayMs",
-                  xlabel, "Mean Delay (ms)",
-                  "Mean Delay vs ECN Threshold K")
-        save(fig, os.path.join(odir, "fig9_fct_vs_ecn.png"))
-
-    # ------------------------------------------------------------------ #
-    # EXP 5: Mixed workload                                               #
-    # ------------------------------------------------------------------ #
-    if not df5.empty:
-        x_col  = "nSenders"
-        xlabel = "Number of Senders (N)"
-
-        # Fig 15 — FCT in mixed workload
-        if "meanFctMs" in df5.columns:
-            fig, ax = plt.subplots(figsize=(7, 4.2))
-            line_plot_with_band(ax, df5, x_col,
-                                "meanFctMs", "p95FctMs", "p99FctMs",
-                                xlabel, "Flow Completion Time (ms)",
-                                "Mixed Workload: FCT vs Senders\n"
-                                "(50% short 10 KB + 50% long 1 MB)")
-            save(fig, os.path.join(odir, "fig12_mixed_fct_vs_senders.png"))
-
-        # Fig 16 — Deadline miss rate in mixed workload
-        fig, ax = plt.subplots(figsize=(7, 4.2))
-        line_plot(ax, df5, x_col, "deadlineMissRate",
-                  xlabel, "Deadline Miss Rate",
-                  "Mixed Workload: Deadline Miss Rate vs Senders\n"
-                  "(50% short 10 KB + 50% long 1 MB)",
-                  pct_formatter=True)
-        save(fig, os.path.join(odir, "fig13_mixed_miss_vs_senders.png"))
-
-    # ------------------------------------------------------------------ #
-    # EXP 6: Baseline bar-chart summary                                   #
-    # ------------------------------------------------------------------ #
-    if not df6.empty:
-        metric_specs = [
-            ("deadlineMissRate",                  "Deadline Miss Rate",         True),
-            ("deadlineCompliantThroughputMbps",   "Compliant Throughput (Mbps)", False),
-            ("meanFctMs",                         "Mean FCT (ms)",              False),
-            ("p99FctMs",                          "P99 FCT (ms)",               False),
-            ("lostPackets",                       "Lost Packets",               False),
-            ("pdr",                               "PDR (%)",                    False),
-        ]
-        # Filter to columns that actually exist
-        metric_specs = [(c, l, s) for c, l, s in metric_specs
-                        if c in df6.columns]
-
-        ncols = 3
-        nrows = (len(metric_specs) + ncols - 1) // ncols
-        fig, axes = plt.subplots(nrows, ncols,
-                                 figsize=(14, 4.5 * nrows))
-        fig.suptitle(
-            "Protocol Comparison — Baseline: N=20, Deadline=200 ms, Load=80%, K=20",
-            fontsize=13, y=1.01)
-
-        for ax, (col, label, pct_scale) in zip(axes.flat, metric_specs):
-            grouped_bar(ax, df6, col, label,
-                        label.replace(" (ms)", "").replace(" (%)", ""),
-                        pct_scale=pct_scale)
-
-        # Hide any unused subplots
-        for ax in axes.flat[len(metric_specs):]:
-            ax.set_visible(False)
-
-        save(fig, os.path.join(odir, "fig14_baseline_summary.png"))
-
-    # ------------------------------------------------------------------ #
-    # Print summary table to stdout
-    # ------------------------------------------------------------------ #
-    if not df6.empty:
-        print("\n  Baseline Summary (N=20, DL=200ms, load=80%, K=20)")
-        print("  " + "-" * 72)
-        cols = ["protocol", "deadlineMissRate", "deadlineCompliantThroughputMbps",
-                "meanFctMs", "p99FctMs", "lostPackets", "pdr"]
-        cols = [c for c in cols if c in df6.columns]
-        summary = df6[cols].copy()
-        if "deadlineMissRate" in summary.columns:
-            summary["deadlineMissRate"] = summary["deadlineMissRate"].map(
-                lambda x: f"{x*100:.1f}%")
-        summary["protocol"] = summary["protocol"].map(
-            lambda p: LABELS.get(p, p))
-        print(summary.to_string(index=False))
-        print()
-
-    print(f"\n  All figures written to:  {odir}\n")
+    print(f"\nWrote figures + tables to {args.out_dir}/")
+    if not div_df.empty:
+        print("\nTop 10 most-divergent (experiment, metric) pairs:")
+        print(div_df.head(10).to_string(index=False))
 
 
 if __name__ == "__main__":
     main()
+
