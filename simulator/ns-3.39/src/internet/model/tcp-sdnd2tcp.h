@@ -18,7 +18,6 @@ public:
   std::string GetName() const override;
   Ptr<TcpCongestionOps> Fork() override;
 
-  // Overriding to implement p = alpha^(d + r)
   uint32_t GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight) override;
   
   void SetPriorityFactor (double r);
@@ -26,8 +25,9 @@ public:
   static double ComputePenalty(double alpha, double gamma, double r);
 
 protected:
-  double m_r; // priority factor
+  double m_r;
 };
 
 } // namespace ns3
 #endif
+

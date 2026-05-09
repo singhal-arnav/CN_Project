@@ -88,8 +88,8 @@ TcpSdnD2tcp::ComputePenalty(double alpha, double gamma, double r)
     double d = std::pow(alpha, gamma);
     d = std::min(1.0, std::max(0.0, d));
 
-    // SDN-D2TCP Correction: p = alpha^(d+r) 
     return std::min(1.0, std::max(0.0, std::pow(alpha, d + r)));
 }
 
 } // namespace ns3
+

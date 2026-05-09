@@ -1,43 +1,4 @@
 #!/usr/bin/env python3
-"""
-plot_results.py
----------------
-Visualise the SDN-D2TCP evaluation suite.  Metrics are organised into four
-categories used throughout the pipeline:
-
-  1. Flow Completion Performance  (FCT, deadline success, compliant tput)
-  2. Delay & Latency               (queue occupancy, end-to-end delay)
-  3. Throughput & Utilisation      (incast goodput, BG goodput, link util)
-  4. Reliability & Stability       (loss rate, queue oscillation, ECN)
-
-For each experiment we emit:
-  * <exp>_cat<k>_<category>.png    one figure per category, one subplot per
-                                   metric in that category, four protocol
-                                   curves overlaid
-  * <exp>_summary.png              big grid of every metric (all categories)
-  * <exp>_metrics.csv              wide format (metric x protocol) for
-                                   easy spreadsheet inspection
-
-Plus two cross-experiment artefacts:
-  * divergence_overview.csv        every (experiment, metric) ranked by how
-                                   strongly the four protocols disagree
-                                   (max coefficient-of-variation across
-                                   sweep points).  Useful to spot which
-                                   metrics actually expose differences.
-  * divergence_overview.png        bar chart of the same.
-
-Usage:
-    python3 plot_results.py --results-dir results/ --out-dir results/figures/
-
-Inputs (produced by run_sweeps.sh):
-    results/exp1_senders.csv     sweep var: nSenders
-    results/exp2_deadline.csv    sweep var: deadlineMs
-    results/exp3_load.csv        sweep var: loadFraction
-    results/exp4_ecn.csv         sweep var: ecnThreshold
-    results/exp5_mixed.csv       sweep var: nSenders (mixed workload)
-    results/exp6_baseline.csv    single point per protocol
-    results/exp7_highload.csv    sweep var: loadFraction (Mod vs SDN-D2TCP)
-"""
 
 import argparse
 import os
@@ -51,9 +12,6 @@ import numpy as np
 import pandas as pd
 
 
-# ---------------------------------------------------------------------------
-# Protocol palette
-# ---------------------------------------------------------------------------
 PROTOCOLS = ["dctcp", "d2tcp", "sdnd2tcp", "sdnd2tcpmod"]
 PROTOCOL_LABEL = {
     "dctcp":       "DCTCP",
@@ -75,17 +33,7 @@ PROTOCOL_MARKER = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Metric metadata
-#
-# Each entry holds:
-#   pretty_name  - title-case display name
-#   unit         - axis label suffix
-#   direction    - "lower" or "higher" (better)
-#   category     - 1..4 per the four-category taxonomy
-# ---------------------------------------------------------------------------
 METRICS = {
-    # 1. Flow Completion Performance
     "meanFctMs":                       ("Mean FCT",                  "ms",       "lower",  1),
     "p95FctMs":                        ("P95 FCT",                   "ms",       "lower",  1),
     "p99FctMs":                        ("P99 FCT",                   "ms",       "lower",  1),
@@ -93,7 +41,6 @@ METRICS = {
     "timeLimitSuccessRate":            ("Time-Limit Success Rate",   "fraction", "higher", 1),
     "deadlineCompliantThroughputMbps": ("Deadline-Compliant Tput",   "Mbps",     "higher", 1),
 
-    # 2. Delay & Latency
     "meanQueuePkts":                   ("Mean Queue Occupancy",      "pkts",     "lower",  2),
     "p99QueuePkts":                    ("P99 Queue Occupancy",       "pkts",     "lower",  2),
     "meanDelayMs":                     ("Mean E2E Delay",            "ms",       "lower",  2),
@@ -101,12 +48,10 @@ METRICS = {
     "p99DelayMs":                      ("P99 E2E Delay",             "ms",       "lower",  2),
     "meanJitterMs":                    ("Mean Jitter",               "ms",       "lower",  2),
 
-    # 3. Throughput & Utilisation
     "throughputMbps":                  ("Incast Goodput",            "Mbps",     "higher", 3),
     "bgThroughputMbps":                ("Background Goodput",        "Mbps",     "higher", 3),
     "linkUtilisation":                 ("Bottleneck Link Util.",     "%",        "higher", 3),
 
-    # 4. Reliability & Stability
     "pdr":                             ("Packet Delivery Ratio",     "%",        "higher", 4),
     "packetLossRate":                  ("Packet Loss Rate",          "fraction", "lower",  4),
     "lostPackets":                     ("Lost Packets",              "count",    "lower",  4),
@@ -121,7 +66,6 @@ CATEGORY_NAMES = {
     4: "Reliability & Stability",
 }
 
-# Sweep-axis information per experiment.
 EXPERIMENTS = {
     "exp1_senders":  ("nSenders",     "Number of Concurrent Senders",            False),
     "exp2_deadline": ("deadlineMs",   "Per-Flow Deadline (ms)",                  False),
@@ -133,9 +77,6 @@ EXPERIMENTS = {
 }
 
 
-# ---------------------------------------------------------------------------
-# CSV loading
-# ---------------------------------------------------------------------------
 def load_csv(path):
     if not os.path.exists(path):
         return None
@@ -146,19 +87,13 @@ def load_csv(path):
 
 
 def metric_columns(df):
-    """All measurable columns (skip identity ones)."""
     skip = {"protocol", "nSenders", "deadlineMs", "loadFraction",
             "ecnThreshold", "mixedWorkload"}
     return [c for c in df.columns if c not in skip and c in METRICS]
 
 
-# ---------------------------------------------------------------------------
-# Per-experiment figures
-# ---------------------------------------------------------------------------
 def plot_category(df, sweep_col, sweep_label, category_id, out_path,
                   exp_label):
-    """One figure for one category: small grid of subplots, one per metric
-    in that category, every subplot has all four protocol curves."""
     cat_metrics = [m for m in metric_columns(df)
                    if METRICS[m][3] == category_id]
     if not cat_metrics:
@@ -191,11 +126,9 @@ def plot_category(df, sweep_col, sweep_label, category_id, out_path,
                     transform=ax.transAxes, fontsize=8, va="top",
                     color="#555555")
 
-    # Hide unused panels.
     for idx in range(n, rows * cols):
         axes[idx // cols][idx % cols].set_visible(False)
 
-    # Single legend for the figure.
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False,
                bbox_to_anchor=(0.5, -0.02))
@@ -208,8 +141,6 @@ def plot_category(df, sweep_col, sweep_label, category_id, out_path,
 
 
 def plot_summary_grid(df, sweep_col, sweep_label, out_path, exp_label):
-    """Single big grid: every measurable metric as a subplot, ordered by
-    category then by name within category."""
     cols_to_plot = sorted(metric_columns(df),
                           key=lambda m: (METRICS[m][3], METRICS[m][0]))
     if not cols_to_plot:
@@ -253,7 +184,6 @@ def plot_summary_grid(df, sweep_col, sweep_label, out_path, exp_label):
 
 
 def plot_baseline_bars(df, out_dir):
-    """Exp 6 is a single-point comparison: bar-chart per category."""
     for cat_id, cat_name in CATEGORY_NAMES.items():
         cat_metrics = [m for m in metric_columns(df)
                        if METRICS[m][3] == cat_id]
@@ -300,13 +230,9 @@ def plot_baseline_bars(df, out_dir):
         plt.close(fig)
 
 
-# ---------------------------------------------------------------------------
-# Wide-format CSV per experiment (metric x protocol).
-# ---------------------------------------------------------------------------
 def write_wide_csv(df, sweep_col, out_path):
     cols = metric_columns(df)
     if sweep_col is None:
-        # Single-row baseline.
         wide = df.pivot_table(index=lambda _: "value",
                               columns="protocol",
                               values=cols,
@@ -323,13 +249,7 @@ def write_wide_csv(df, sweep_col, out_path):
     wide.to_csv(out_path)
 
 
-# ---------------------------------------------------------------------------
-# Cross-experiment divergence ranking.
-# ---------------------------------------------------------------------------
 def divergence_table(experiments_data):
-    """For each (experiment, metric), measure how much the four protocols
-    differ.  We use the maximum coefficient of variation across sweep
-    points (cv = stdev / max(|mean|, eps))."""
     rows = []
     eps = 1e-9
     for exp_key, df in experiments_data.items():
@@ -370,7 +290,7 @@ def divergence_table(experiments_data):
 def plot_divergence_overview(div_df, out_path, top_n=25):
     if div_df.empty:
         return
-    top = div_df.head(top_n).iloc[::-1]    # reverse so largest is at top
+    top = div_df.head(top_n).iloc[::-1]
     labels = [f"[{cat}] {exp.replace('exp','E')} :: {pretty}"
               for exp, cat, pretty in zip(top["experiment"],
                                           top["category"],
@@ -385,7 +305,6 @@ def plot_divergence_overview(div_df, out_path, top_n=25):
                  fontsize=12)
     ax.grid(True, axis="x", linestyle=":", alpha=0.6)
 
-    # Category legend.
     handles = [plt.Rectangle((0, 0), 1, 1, color=cat_color[c])
                for c in sorted(cat_color)]
     cat_labels = [f"[{c}] {CATEGORY_NAMES[c]}" for c in sorted(cat_color)]
@@ -396,9 +315,6 @@ def plot_divergence_overview(div_df, out_path, top_n=25):
     plt.close(fig)
 
 
-# ---------------------------------------------------------------------------
-# Pretty experiment titles for figures.
-# ---------------------------------------------------------------------------
 EXP_TITLE = {
     "exp1_senders":  "Exp 1: Sender-count sweep",
     "exp2_deadline": "Exp 2: Deadline-tightness sweep",
@@ -410,9 +326,6 @@ EXP_TITLE = {
 }
 
 
-# ---------------------------------------------------------------------------
-# Driver
-# ---------------------------------------------------------------------------
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--results-dir", default="results")
@@ -429,14 +342,12 @@ def main():
         if df is None:
             print(f"[skip] {path} not found", file=sys.stderr)
 
-    # Per-experiment figures + wide CSVs.
     for exp_key, df in experiments_data.items():
         if df is None or df.empty:
             continue
         sweep_col, sweep_label, is_baseline = EXPERIMENTS[exp_key]
         title = EXP_TITLE[exp_key]
 
-        # Wide-format metric x protocol CSV.
         write_wide_csv(df, sweep_col,
                        os.path.join(args.out_dir, f"{exp_key}_metrics.csv"))
 
@@ -444,7 +355,6 @@ def main():
             plot_baseline_bars(df, args.out_dir)
             continue
 
-        # Per-category figures.
         for cat_id, cat_name in CATEGORY_NAMES.items():
             slug = cat_name.lower().replace(" & ", "_").replace(" ", "_")
             out_path = os.path.join(args.out_dir,
@@ -452,13 +362,11 @@ def main():
             plot_category(df, sweep_col, sweep_label, cat_id,
                           out_path, title)
 
-        # All-metrics summary.
         plot_summary_grid(df, sweep_col, sweep_label,
                           os.path.join(args.out_dir,
                                        f"{exp_key}_summary.png"),
                           title)
 
-    # Divergence overview.
     div_df = divergence_table(experiments_data)
     div_csv = os.path.join(args.out_dir, "divergence_overview.csv")
     div_df.to_csv(div_csv, index=False)
@@ -466,10 +374,7 @@ def main():
                              os.path.join(args.out_dir,
                                           "divergence_overview.png"))
 
-    print(f"\nWrote figures + tables to {args.out_dir}/")
-    if not div_df.empty:
-        print("\nTop 10 most-divergent (experiment, metric) pairs:")
-        print(div_df.head(10).to_string(index=False))
+    print(f"\nWrote figures and CSVs to: {args.out_dir}")
 
 
 if __name__ == "__main__":

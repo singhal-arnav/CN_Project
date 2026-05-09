@@ -1,68 +1,3 @@
-/*
- * incast-sim.cc
- *
- * Research-grade ns-3 simulation for evaluating four datacenter
- * congestion-control algorithms under TCP-incast + long/short flow
- * competition (Gu et al., "Research on Congestion Control Link Algorithm
- * of Computer Network Based on SDN", ACEDPI 2023, §III-B):
- *
- *   - DCTCP        (ns-3 built-in)
- *   - D2TCP        (ns3::TcpD2tcp)        deadline-aware:  d = alpha^gamma
- *   - SDN-D2TCP    (ns3::TcpSdnD2tcp)     adds priority r: p = alpha^(d+r)
- *   - SDN-D2TCP-Mod(ns3::TcpSdnD2tcpMod)  proactive alpha + p = alpha^(d+r)
- *
- * SDN controller (this version):
- *   The paper says r is set "based on global network state".  Because we
- *   don't have a real OpenFlow controller, we run a centralized stub:
- *   every `sdnPeriodMs` we walk every active incast flow, observe
- *
- *      - urgency_i  = clamp(elapsed_i / budget_i, 0, 1)         per flow
- *      - queueLoad  = clamp(currentQueuePkts / ecnThreshold, 0, 1)  global
- *
- *   and assign r_i = sdnRMax * urgency_i * queueLoad.  This keeps r=0
- *   (so SDN-D2TCP collapses to D2TCP) when (a) there is no congestion
- *   or (b) the flow has plenty of slack, and grows toward sdnRMax only
- *   for urgent flows during congestion -- exactly the "save the urgent
- *   flows" intent of the paper, but expressed as a continuous per-flow
- *   value rather than a binary priority/non-priority class.  DCTCP and
- *   D2TCP runs do not invoke the controller.
- *
- * Workload (matches the paper):
- *   - nSenders short "incast" flows of `flowSizeKB` bursting onto a shared
- *     bottleneck.  Senders use BulkSend so the TCP cwnd is the binding
- *     constraint -- this is what makes the four ssthresh formulas produce
- *     different windows.
- *   - nBackground persistent long flows.  Each BG sender's access link is
- *     rate-capped at loadFraction*bottleneck/nBackground so aggregate BG
- *     offered load = loadFraction*bottleneck (an honest knob).
- *   - RED with step ECN marking at K (DCTCP-style: MinTh = MaxTh = K, QW=1).
- *
- * Per-flow deadline-aware configuration:
- *   - Each incast socket gets `Deadline = startTime + deadlineMs` (absolute
- *     sim time), `FlowStartTime = startTime`, and (for SDN variants) the
- *     centralized controller drives `PriorityFactor` over time.
- *   - Deadline is NEVER set via Config::SetDefault, because that would
- *     taint background sockets and turn them into deadline-aware long
- *     flows -- which is not what the paper or D2TCP describes.
- *
- * Metrics (one CSV row per run), grouped into four categories:
- *   1. Flow Completion Performance:
- *        meanFctMs, p95FctMs, p99FctMs, deadlineMissRate,
- *        timeLimitSuccessRate, deadlineCompliantThroughputMbps
- *   2. Delay & Latency:
- *        meanQueuePkts, p99QueuePkts,
- *        meanDelayMs, p95DelayMs, p99DelayMs, meanJitterMs
- *   3. Throughput & Utilisation:
- *        throughputMbps, bgThroughputMbps, linkUtilisation
- *   4. Reliability & Stability:
- *        pdr, packetLossRate, txPackets, rxPackets, lostPackets,
- *        queueStdDevPkts, ecnMarkedFraction
- *
- * Build:
- *   Copy this file to <ns3-root>/scratch/incast-sim.cc, then
- *     ./ns3 build scratch/incast-sim
- */
-
 #include "ns3/applications-module.h"
 #include "ns3/core-module.h"
 #include "ns3/flow-monitor-module.h"
@@ -89,87 +24,41 @@ using namespace ns3;
 
 NS_LOG_COMPONENT_DEFINE("IncastSim");
 
-// ---------------------------------------------------------------------------
-// Sink ports: keep incast and background traffic separable.
-// ---------------------------------------------------------------------------
 static constexpr uint16_t kIncastPort = 9000;
 static constexpr uint16_t kBgPort     = 9001;
 
-// ---------------------------------------------------------------------------
-// Parameter struct -- every field is a command-line argument.
-// ---------------------------------------------------------------------------
 struct SimParams
 {
-    std::string mode            = "dctcp";   // dctcp | d2tcp | sdnd2tcp | sdnd2tcpmod
-
-    // Topology
+    std::string mode            = "dctcp";
     uint32_t    nSenders        = 20;
     std::string bottleneckBw    = "100Mbps";
     std::string accessBw        = "1Gbps";
     std::string accessDelay     = "10us";
-    std::string bottleneckDelay = "25us";    // ~50us RTT through bottleneck
-
-    // Incast (short) workload.
-    // Paper §III-B: short flows are 1-10 KB.  We use 25 KB as a default so
-    // that with N=20 senders and bottleneck headroom = (1-loadFraction) *
-    // 100 Mbps = 20 Mbps at 80% BG load, the natural FCT lands around the
-    // typical deadline -- i.e. exactly the differentiation knee where the
-    // four protocols' GetSsThresh formulas matter most.
-    uint32_t    flowSizeKB      = 25;        // per incast flow
-
-    // Mixed-workload mode (paper: 1-10 KB short, 1-50 MB long, all incast nodes)
+    std::string bottleneckDelay = "25us";
+    uint32_t    flowSizeKB      = 25;
     bool        mixedWorkload   = false;
-    uint32_t    shortFlowRatio  = 50;        // % of senders that are short
+    uint32_t    shortFlowRatio  = 50;
     uint32_t    shortKB         = 10;
     uint32_t    longKB          = 1024;
-
-    // Persistent long background flows (the §III-B "long-short competition").
     uint32_t    nBackground     = 8;
-    double      loadFraction    = 0.6;       // BG offered load fraction
-
-    // ECN
-    uint32_t    ecnThreshold    = 20;        // K (packets), MinTh = MaxTh
-
-    // Deadline
-    double      deadlineMs      = 30.0;      // PER-FLOW budget (relative; mean)
-    // Per-flow deadlines are drawn from a uniform distribution
-    //     deadlineMs * Uniform[1 - deadlineSpread, 1 + deadlineSpread]
-    // so the four protocols actually have heterogeneity to exploit.
-    // With spread=0 every flow has the same deadline (the "perfect symmetry"
-    // case where D2TCP/SDN-D2TCP/SDN-D2TCP-Mod cannot diverge from each
-    // other because every flow has the same d and same r at every tick).
-    // Default spread = 0.5  =>  per-flow deadlines in [0.5*D, 1.5*D].
+    double      loadFraction    = 0.6;
+    uint32_t    ecnThreshold    = 20;
+    double      deadlineMs      = 30.0;
     double      deadlineSpread  = 0.5;
-
-    // SDN controller -- paper eq. (5):  r = V_E / V_A
-    //   V_E = remaining bytes / time remaining to deadline   (required rate)
-    //   V_A = bytes sent so far / elapsed time               (achieved rate)
-    // Larger r => larger exponent in p = alpha^(d+r) => smaller backoff
-    // => more bandwidth for flows that are falling behind their deadline.
-    // We cap r in [0, sdnRMax] to bound the bootstrap regime where V_A=0.
-    double      sdnRMax         = 2.0;       // upper bound / clamp on r
-    double      sdnPeriodMs     = 5.0;       // controller decision interval
-
-    // Run control
+    double      sdnRMax         = 2.0;
+    double      sdnPeriodMs     = 5.0;
     double      simTime         = 3.0;
     uint32_t    rngSeed         = 1;
     std::string csvOut          = "";
     bool        verbose         = false;
-    // Optional NetAnim XML output.  Empty string = disabled (the common
-    // case for sweeps -- NetAnim recording is expensive and only useful
-    // for one-off visualisation runs).  Set to e.g. "incast.xml" via
-    // --anim=incast.xml to enable.
     std::string animFile        = "";
-    };
+};
 
-// ---------------------------------------------------------------------------
-// Per-flow result (used for verbose dump only).
-// ---------------------------------------------------------------------------
 struct PerFlowResult
 {
     uint32_t flowId;
-    uint32_t senderIdx;          // 0..nSenders-1, or UINT32_MAX for bg/unknown
-    double   fctMs;              // -1 if not finished
+    uint32_t senderIdx;
+    double   fctMs;
     bool     missedDeadline;
     double   throughputMbps;
     double   delayMs;
@@ -177,26 +66,13 @@ struct PerFlowResult
     uint64_t txPkts;
     uint64_t rxPkts;
     uint64_t lostPkts;
-    double   finalR;             // last r assigned by SDN controller (0 if N/A)
+    double   finalR;
     bool     isBackground;
     uint64_t compliantBytes;
 };
 
-// ---------------------------------------------------------------------------
-// Aggregate result for one run.
-// ---------------------------------------------------------------------------
-// ---------------------------------------------------------------------------
-// SimResults
-//
-// Metrics are organised into the four categories established for protocol
-// comparison.  Every metric in (1)-(4) is something the four protocols can
-// in principle disagree on; the ordering matches the console / CSV /
-// plot_results.py layout so it's obvious at a glance which family of
-// behaviour each number captures.
-// ---------------------------------------------------------------------------
 struct SimResults
 {
-    // ---- 0. Identity (sweep-axis columns) ----
     std::string mode;
     uint32_t    nSenders;
     double      deadlineMs;
@@ -204,73 +80,59 @@ struct SimResults
     uint32_t    ecnThreshold;
     bool        mixedWorkload;
 
-    // ---- 1. Flow Completion Performance ----
     double   meanFctMs;
     double   p95FctMs;
     double   p99FctMs;
-    double   deadlineMissRate;          // == 1 - timeLimitSuccessRate
-    double   timeLimitSuccessRate;      // fraction of incast flows under deadline
+    double   deadlineMissRate;
+    double   timeLimitSuccessRate;
     double   deadlineCompliantThroughputMbps;
 
-    // ---- 2. Delay & Latency ----
-    double   meanQueuePkts;             // mean bottleneck queue occupancy
-    double   p99QueuePkts;              // p99 (peak) queue occupancy
-    double   meanDelayMs;               // mean per-packet end-to-end delay
+    double   meanQueuePkts;
+    double   p99QueuePkts;
+    double   meanDelayMs;
     double   p95DelayMs;
     double   p99DelayMs;
     double   meanJitterMs;
 
-    // ---- 3. Throughput & Utilisation ----
-    double   throughputMbps;            // incast goodput
-    double   bgThroughputMbps;          // background goodput
-    double   linkUtilisation;           // bottleneck % busy
+    double   throughputMbps;
+    double   bgThroughputMbps;
+    double   linkUtilisation;
 
-    // ---- 4. Reliability & Stability ----
-    double   pdr;                       // packet delivery ratio (%)
-    double   packetLossRate;            // (1 - pdr/100)
+    double   pdr;
+    double   packetLossRate;
     uint64_t txPackets;
     uint64_t rxPackets;
     uint64_t lostPackets;
-    double   queueStdDevPkts;           // queue-length oscillation
+    double   queueStdDevPkts;
     double   ecnMarkedFraction;
 
-    // For verbose per-flow dump
     std::vector<PerFlowResult> flows;
 };
 
-// ---------------------------------------------------------------------------
-// Globals reset per run.
-// ---------------------------------------------------------------------------
 static uint32_t        g_queueSamples = 0;
 static double          g_queueSum     = 0.0;
-static double          g_queueSumSq   = 0.0;   // sum of squares for stddev
+static double          g_queueSumSq   = 0.0;
 static uint32_t        g_currentQueuePkts = 0;
 static Ptr<QueueDisc>  g_bottleneckQd;
 
 static uint64_t g_ecnMarked = 0;
 static uint64_t g_ecnTotal  = 0;
 
-// Sender-index <-> source-IP map (built at sender install time).
-// Background sources are NOT in this map.
 static std::map<uint32_t, uint32_t> g_srcIpToIdx;
 static std::vector<double>          g_flowStartTimes;
-static std::vector<double>          g_flowDeadlines;   // absolute sim time (s)
+static std::vector<double>          g_flowDeadlines;
 static std::vector<uint32_t>        g_flowSizeBytes;
-static std::vector<uint32_t>        g_flowNodeIds;     // per sender, the ns-3 node id
+static std::vector<uint32_t>        g_flowNodeIds;
 
-// SDN controller bookkeeping (per incast sender index).
-static std::vector<double>   g_flowCurrentR;      // last r assigned
-static std::vector<double>   g_flowRTimeIntegral; // sum of r*dt
-static std::vector<double>   g_flowRTimeWindow;   // sum of dt while flow active
-static std::vector<uint64_t> g_flowBytesSent;     // running tx-byte count per flow
+static std::vector<double>   g_flowCurrentR;
+static std::vector<double>   g_flowRTimeIntegral;
+static std::vector<double>   g_flowRTimeWindow;
+static std::vector<uint64_t> g_flowBytesSent;
 static double                g_sdnPeriodS   = 0.0;
 static double                g_sdnRMax      = 0.0;
 static std::string           g_sdnCongClass = "";
 static bool                  g_sdnEnabled   = false;
 
-// ---------------------------------------------------------------------------
-// Queue probe.
-// ---------------------------------------------------------------------------
 static void
 SampleQueue()
 {
@@ -284,9 +146,6 @@ SampleQueue()
     Simulator::Schedule(MilliSeconds(1), &SampleQueue);
 }
 
-// ---------------------------------------------------------------------------
-// ECN trace.
-// ---------------------------------------------------------------------------
 static void
 TraceEcnMark(Ptr<const QueueDiscItem>, const char*)
 {
@@ -298,9 +157,6 @@ TraceEnqueue(Ptr<const QueueDiscItem>)
     ++g_ecnTotal;
 }
 
-// ---------------------------------------------------------------------------
-// Percentile helper.
-// ---------------------------------------------------------------------------
 static double
 Percentile(std::vector<double> v, double pct)
 {
@@ -314,9 +170,6 @@ Percentile(std::vector<double> v, double pct)
     return v[lo] * (1.0 - f) + v[hi] * f;
 }
 
-// ---------------------------------------------------------------------------
-// Bandwidth helpers.
-// ---------------------------------------------------------------------------
 static double
 BwToBps(const std::string& bw)
 {
@@ -333,7 +186,7 @@ struct Topology
     Ptr<Node>      router;
     Ptr<Node>      receiver;
     Ipv4Address    rxIp;
-    std::vector<Ipv4Address> incastIp;     // per-sender source IP
+    std::vector<Ipv4Address> incastIp;
     std::vector<Ipv4Address> bgIp;
 };
 
@@ -353,30 +206,12 @@ BuildTopology(const SimParams& p)
     accessP2p.SetDeviceAttribute("DataRate", StringValue(p.accessBw));
     accessP2p.SetChannelAttribute("Delay",   StringValue(p.accessDelay));
 
-    // BG senders use the SAME unrestricted access bandwidth as incast.
-    //
-    // The earlier rate-capped variant fed BG flows in at exactly
-    //     loadFraction * bottleneck / nBackground   per sender,
-    // so the aggregate BG arrival rate matched the bottleneck egress rate
-    // and the queue NEVER built up.  That left ECN marking at 0% (visible
-    // in the run output as "ECN Mark Frac 0.000%, Queue Oscillation 0.00
-    // pkts" for low N), which in turn meant DCTCP/D2TCP/SDN-D2TCP/Mod all
-    // ran in plain-NewReno mode and produced byte-identical numbers.
-    //
-    // With unrestricted access links the bottleneck IS the bottleneck:
-    // BG and incast TCPs compete via cwnd, the RED queue actually fills,
-    // ECN marks fire, alpha rises, and GetSsThresh divergence between
-    // protocols is finally exercised.  Offered load is now controlled by
-    // LaunchTraffic (which only starts round(loadFraction*nBackground)
-    // BG flows -- see comment there).
-
     PointToPointHelper bottleneckP2p;
     bottleneckP2p.SetDeviceAttribute("DataRate", StringValue(p.bottleneckBw));
     bottleneckP2p.SetChannelAttribute("Delay",   StringValue(p.bottleneckDelay));
 
     NetDeviceContainer bottleneckDevs = bottleneckP2p.Install(t.router, t.receiver);
 
-    // RED with DCTCP-style step marking on the bottleneck egress.
     uint32_t maxSizePkts = std::max(4u * p.ecnThreshold, 100u);
     TrafficControlHelper tch;
     tch.SetRootQueueDisc("ns3::RedQueueDisc",
@@ -384,8 +219,8 @@ BuildTopology(const SimParams& p)
         "LinkBandwidth", StringValue(p.bottleneckBw),
         "LinkDelay",     StringValue(p.bottleneckDelay),
         "MinTh",         DoubleValue(p.ecnThreshold),
-        "MaxTh",         DoubleValue(p.ecnThreshold),   // step function
-        "QW",            DoubleValue(1.0),               // instantaneous
+        "MaxTh",         DoubleValue(p.ecnThreshold),
+        "QW",            DoubleValue(1.0),
         "UseEcn",        BooleanValue(true),
         "UseHardDrop",   BooleanValue(false),
         "Gentle",        BooleanValue(false),
@@ -395,7 +230,6 @@ BuildTopology(const SimParams& p)
     g_bottleneckQd->TraceConnectWithoutContext("Mark",    MakeCallback(&TraceEcnMark));
     g_bottleneckQd->TraceConnectWithoutContext("Enqueue", MakeCallback(&TraceEnqueue));
 
-    // Access links: incast senders.
     Ipv4AddressHelper address;
     t.incastIp.resize(p.nSenders);
     for (uint32_t i = 0; i < p.nSenders; ++i)
@@ -405,13 +239,9 @@ BuildTopology(const SimParams& p)
         base << "10.10." << (i + 1) << ".0";
         address.SetBase(base.str().c_str(), "255.255.255.0");
         Ipv4InterfaceContainer ifc = address.Assign(d);
-        t.incastIp[i] = ifc.GetAddress(0);   // sender side
+        t.incastIp[i] = ifc.GetAddress(0);
     }
 
-    // Access links: background senders -- same unrestricted bandwidth as
-    // incast.  Offered load is controlled by how many BG flows we start
-    // (LaunchTraffic uses round(loadFraction * nBackground)), not by
-    // shaping the access link.
     t.bgIp.resize(p.nBackground);
     for (uint32_t i = 0; i < p.nBackground; ++i)
     {
@@ -423,7 +253,6 @@ BuildTopology(const SimParams& p)
         t.bgIp[i] = ifc.GetAddress(0);
     }
 
-    // Bottleneck IPs.
     address.SetBase("10.1.1.0", "255.255.255.0");
     Ipv4InterfaceContainer bottleneckIf = address.Assign(bottleneckDevs);
     t.rxIp = bottleneckIf.GetAddress(1);
@@ -433,23 +262,6 @@ BuildTopology(const SimParams& p)
     return t;
 }
 
-// ---------------------------------------------------------------------------
-// Resolve node -> TcpL4Protocol -> SocketList[0] -> CongestionOps via direct
-// pointer chasing.
-//
-// We deliberately avoid Config::Set("/NodeList/.../$ns3::TcpL4Protocol/
-// SocketList/0/CongestionOps/$<Type>/Deadline", ...) because Config-path
-// resolution silently no-ops on any cast or attribute mismatch (no warning,
-// no error, no return value).  We hit that exact failure mode previously,
-// which left m_deadline at Time::Max() for D2TCP/SDN-D2TCP/SDN-D2TCP-Mod.
-// With m_deadline == Time::Max() the protocols' GetSsThresh degrades to
-// gamma=1 -> alpha^1 -> identical-to-DCTCP behaviour, which is exactly the
-// "all four byte-identical" output the user observed.
-//
-// Direct pointer access calls the typed attribute setter on the actual
-// CongestionOps object, with SetAttributeFailSafe so we get a bool back
-// telling us whether the attribute exists on the runtime type.
-// ---------------------------------------------------------------------------
 static Ptr<Object>
 GetIncastCongestionOps(uint32_t nodeId)
 {
@@ -462,7 +274,7 @@ GetIncastCongestionOps(uint32_t nodeId)
     tcp->GetAttribute("SocketList", sockets);
     if (sockets.GetN() == 0) return nullptr;
 
-    Ptr<Object> sock = sockets.Get(0);   // incast nodes have exactly one socket
+    Ptr<Object> sock = sockets.Get(0);
     if (!sock) return nullptr;
 
     PointerValue pv;
@@ -470,10 +282,6 @@ GetIncastCongestionOps(uint32_t nodeId)
     return pv.Get<Object>();
 }
 
-// ---------------------------------------------------------------------------
-// Per-socket Deadline / FlowStartTime configuration.  Called shortly after
-// the BulkSend has created its socket so SocketList/0 is the incast socket.
-// ---------------------------------------------------------------------------
 static void
 ConfigureIncastSocket(uint32_t nodeId,
                       const std::string& congOpsClass,
@@ -498,9 +306,6 @@ ConfigureIncastSocket(uint32_t nodeId,
     bool okDl    = co->SetAttributeFailSafe("Deadline",
                                             TimeValue(Seconds(deadlineAbsSec)));
 
-    // One-shot diagnostic: tell the user EXACTLY which runtime type we
-    // wrote into and whether each attribute took.  If you ever again see
-    // the four protocols converge, this is the first place to look.
     static bool announced = false;
     if (!announced)
     {
@@ -521,22 +326,6 @@ ConfigureIncastSocket(uint32_t nodeId,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Receiver-side Rx trace.
-//
-// We count bytes at the PacketSink (i.e. delivered on the wire) instead of
-// at BulkSendApplication's Tx trace, because BulkSend's "Tx" fires when
-// bytes are pushed into the TCP send buffer.  With a 4 MiB send buffer
-// and a 25 KB short flow, the entire flow lands in the buffer within
-// microseconds of t = 0.20 s.  The controller would then see
-// bytesSent == flowSize on its very first tick and skip the flow as
-// "done", leaving m_r at its 0.0 default.  That is exactly why
-// SDN-D2TCP and SDN-D2TCP-Mod were producing identical numbers to D2TCP
-// across every sweep.
-//
-// The receiver-side count is also what the paper's V_A actually means:
-// "bytes the network is currently delivering for this flow per second".
-// ---------------------------------------------------------------------------
 static void
 IncastRxTrace(Ptr<const Packet> p, const Address& from)
 {
@@ -550,30 +339,6 @@ IncastRxTrace(Ptr<const Packet> p, const Address& from)
         g_flowBytesSent[flowIdx] += p->GetSize();
 }
 
-// ---------------------------------------------------------------------------
-// SDN controller -- paper eq. (5):  r = V_E / V_A
-//
-//   V_E = (flowSize - bytesSent) / (deadline - now)    [bytes/sec required]
-//   V_A = bytesSent / (now - flowStart)                [bytes/sec achieved]
-//
-// PLUS a global rank-based normalisation across active flows.  The reason:
-// when the workload is symmetric (everyone has the same flow size & roughly
-// the same start time), V_E/V_A comes out almost identical for every flow,
-// which makes SDN-D2TCP behave indistinguishably from D2TCP -- exactly the
-// "all three deadline-aware protocols look the same" failure mode we hit.
-//
-// The paper's intent for r is "preferentially shrink the backoff of the
-// flows most in danger of missing their deadline".  We capture that by
-// (a) computing the V_E/V_A ratio per active flow, then (b) ranking those
-// ratios and mapping rank -> [0, sdnRMax].  The single most-at-risk flow
-// gets r = sdnRMax; the least-at-risk gets r = 0.  This guarantees
-// heterogeneity even on perfectly symmetric workloads.
-//
-// Larger r => larger exponent in p = alpha^(d+r) => smaller cwnd backoff
-// => the lagging flow gets more bandwidth.  alpha already self-gates the
-// entire term (alpha ~ 0 when no congestion), so r only matters when ECN
-// is actually firing -- which matches the paper.
-// ---------------------------------------------------------------------------
 static void
 SdnControllerTick()
 {
@@ -582,7 +347,6 @@ SdnControllerTick()
     double now = Simulator::Now().GetSeconds();
     double dt  = g_sdnPeriodS;
 
-    // First pass: collect (V_E/V_A, flowIdx) for every active flow.
     std::vector<std::pair<double, uint32_t>> ratios;
     ratios.reserve(g_flowStartTimes.size());
 
@@ -596,7 +360,7 @@ SdnControllerTick()
         uint64_t flowSize  = g_flowSizeBytes[i];
         uint64_t bytesSent = g_flowBytesSent[i];
         if (flowSize > 0 && bytesSent * 100 >= flowSize * 99)
-            continue;                                  // flow done
+            continue;
 
         double elapsed = std::max(now - start, 1e-4);
         double timeLeft = dl - now;
@@ -608,16 +372,11 @@ SdnControllerTick()
                      ? static_cast<double>(remaining) / timeLeft
                      : static_cast<double>(remaining) / 1e-4;
 
-        // Bootstrap: V_A near zero in the first few RTTs.  Use a large
-        // (but finite) ratio so these flows still rank against each other
-        // rather than all clipping to +inf.
-        double ratio = (V_A < 1.0) ? (V_E / 1.0)        // B/s
+        double ratio = (V_A < 1.0) ? (V_E / 1.0)
                                    : (V_E / V_A);
         ratios.emplace_back(ratio, i);
     }
 
-    // Second pass: map ratio rank -> r in [0, sdnRMax].  Ascending sort,
-    // so largest ratio (most at-risk flow) gets the highest rank.
     std::sort(ratios.begin(), ratios.end(),
               [](const std::pair<double, uint32_t>& a,
                  const std::pair<double, uint32_t>& b) {
@@ -648,9 +407,6 @@ SdnControllerTick()
     Simulator::Schedule(Seconds(g_sdnPeriodS), &SdnControllerTick);
 }
 
-// ---------------------------------------------------------------------------
-// Install applications.
-// ---------------------------------------------------------------------------
 static void
 LaunchTraffic(const SimParams& p,
               const Topology&  t,
@@ -666,7 +422,6 @@ LaunchTraffic(const SimParams& p,
     g_flowRTimeWindow.assign(p.nSenders, 0.0);
     g_flowBytesSent.assign(p.nSenders, 0);
 
-    // ----- Sinks on receiver -----
     PacketSinkHelper incastSink("ns3::TcpSocketFactory",
                                 InetSocketAddress(Ipv4Address::GetAny(), kIncastPort));
     PacketSinkHelper bgSink    ("ns3::TcpSocketFactory",
@@ -679,37 +434,16 @@ LaunchTraffic(const SimParams& p,
     sinkApps.Start(Seconds(0.0));
     sinkApps.Stop (Seconds(p.simTime + 0.5));
 
-    // Hook the incast PacketSink's RxWithAddresses trace so the SDN
-    // controller can compute V_A from delivered bytes (see IncastRxTrace
-    // for why we don't use BulkSend's Tx).  Background sinks are NOT
-    // hooked -- the controller cares only about deadline-bound flows.
     for (uint32_t k = 0; k < incastSinkApps.GetN(); ++k)
     {
         Ptr<PacketSink> ps = DynamicCast<PacketSink>(incastSinkApps.Get(k));
         if (ps)
         {
-            // ns-3.39 PacketSink trace sources:
-            //   "Rx"               (Ptr<const Packet>, const Address& from)
-            //   "RxWithAddresses"  (Ptr<const Packet>, const Address& from,
-            //                       const Address& to)
-            // Our callback takes (packet, from), so we hook "Rx".  Connecting
-            // to "RxWithAddresses" with a 2-arg callback aborts inside ns-3's
-            // callback signature checker (the SIGABRT we just hit).
             ps->TraceConnectWithoutContext(
                 "Rx", MakeCallback(&IncastRxTrace));
         }
     }
 
-    // ----- Background long flows -----
-    // Persistent BulkSend (paper §III-B: 1-50 MB long flows that "occupy
-    // buffer and cause queueing delay or packet loss for short flows").
-    //
-    // Offered load is controlled by how many BG flows we actually start --
-    // we launch  round(loadFraction * nBackground)  of them.  With
-    // unrestricted access bandwidth (BuildTopology) each one is free to
-    // ramp up via TCP's normal cwnd dynamics, so the bottleneck queue
-    // actually fills, ECN actually fires, alpha actually rises, and the
-    // protocols' GetSsThresh formulas finally diverge.
     uint32_t nBgActive = static_cast<uint32_t>(
         std::round(std::max(0.0, std::min(1.0, p.loadFraction))
                    * p.nBackground));
@@ -721,27 +455,13 @@ LaunchTraffic(const SimParams& p,
     {
         BulkSendHelper bgSrc("ns3::TcpSocketFactory",
                              InetSocketAddress(t.rxIp, kBgPort));
-        bgSrc.SetAttribute("MaxBytes", UintegerValue(0));      // unlimited
+        bgSrc.SetAttribute("MaxBytes", UintegerValue(0));
         bgSrc.SetAttribute("SendSize", UintegerValue(1448));
         ApplicationContainer app = bgSrc.Install(t.background.Get(b));
-        app.Start(Seconds(0.05));   // before incast, primes the queue
+        app.Start(Seconds(0.05));
         app.Stop (Seconds(p.simTime));
     }
 
-    // ----- Incast short flows -----
-    //
-    // Per-flow deadlines are drawn from a uniform distribution so that the
-    // four protocols actually have heterogeneity to exploit.  Without this
-    // every incast flow has the same start time, the same flow size, and
-    // the same deadline -- so D2TCP's d, SDN-D2TCP's r, and SDN-D2TCP-Mod's
-    // proactiveAlpha all collapse to the same value across flows by symmetry,
-    // and the three deadline-aware protocols become indistinguishable.
-    //
-    // We seed the RNG deterministically from (nSenders, mean deadline) so
-    // that every protocol in a given sweep point sees the *same* draws
-    // (apples-to-apples comparison) but adjacent sweep points get fresh
-    // draws (otherwise the sweep axis would be confounded with one
-    // particular RNG sample).
     Ptr<UniformRandomVariable> dlRng = CreateObject<UniformRandomVariable>();
     uint64_t rngSeed = static_cast<uint64_t>(p.nSenders) * 1000003ULL
                      + static_cast<uint64_t>(std::round(p.deadlineMs * 1000.0));
@@ -753,7 +473,6 @@ LaunchTraffic(const SimParams& p,
     const double incastStart = 0.20;
     for (uint32_t i = 0; i < p.nSenders; ++i)
     {
-        // Small stagger (0.2 ms) avoids perfectly synchronised SYN bursts.
         double startSec        = incastStart + i * 0.0002;
         double thisDeadlineMs  = (spread > 0.0)
                                  ? dlRng->GetValue(dlLoMs, dlHiMs)
@@ -774,7 +493,6 @@ LaunchTraffic(const SimParams& p,
         g_flowSizeBytes[i]  = flowBytes;
         g_flowNodeIds[i]    = t.incast.Get(i)->GetId();
 
-        // Map source IP -> sender index for stats collection.
         uint32_t ipKey = t.incastIp[i].Get();
         g_srcIpToIdx[ipKey] = i;
 
@@ -786,11 +504,6 @@ LaunchTraffic(const SimParams& p,
         app.Start(Seconds(startSec));
         app.Stop (Seconds(p.simTime));
 
-        // V_A is now collected at the receiver via IncastRxTrace, hooked
-        // earlier on the incast PacketSink, so no per-sender Tx hook here.
-
-        // Configure deadline & flow-start ON THE INCAST SOCKET ONLY.
-        // 0.2 ms after StartApplication so the BulkSend's socket exists.
         if (!congOpsClass.empty())
         {
             uint32_t nodeId = t.incast.Get(i)->GetId();
@@ -809,9 +522,6 @@ LaunchTraffic(const SimParams& p,
     }
 }
 
-// ---------------------------------------------------------------------------
-// Collect FlowMonitor stats into SimResults.
-// ---------------------------------------------------------------------------
 static void
 CollectStats(const SimParams&    p,
              SimResults&         res,
@@ -845,7 +555,7 @@ CollectStats(const SimParams&    p,
         bool isIncast = (ft.destinationPort == kIncastPort);
         bool isBg     = (ft.destinationPort == kBgPort);
         if (!isIncast && !isBg)
-            continue;        // ignore reverse ACK flows
+            continue;
 
         if (isBg)
         {
@@ -872,7 +582,6 @@ CollectStats(const SimParams&    p,
             continue;
         }
 
-        // ---- Incast flow ----
         incastTx    += fs.txPackets;
         incastRx    += fs.rxPackets;
         incastLost  += fs.lostPackets;
@@ -919,7 +628,6 @@ CollectStats(const SimParams&    p,
             totDelayPkts  += fs.rxPackets;
         }
 
-        // Real per-packet samples from the FlowMonitor histogram bins.
         const Histogram& dh = fs.delayHistogram;
         for (uint32_t b = 0; b < dh.GetNBins(); ++b)
         {
@@ -953,14 +661,12 @@ CollectStats(const SimParams&    p,
         res.flows.push_back(pfr);
     }
 
-    // Account for incast flows FlowMonitor never recorded (zero packets).
     for (uint32_t i = 0; i < p.nSenders; ++i)
     {
         if (seen[i]) continue;
         ++missed;
     }
 
-    // Aggregate.
     res.txPackets   = incastTx;
     res.rxPackets   = incastRx;
     res.lostPackets = incastLost;
@@ -1012,17 +718,11 @@ CollectStats(const SimParams&    p,
         res.queueStdDevPkts = 0.0;
     }
 
-    // p99 queue occupancy from the per-millisecond samples isn't directly
-    // tracked (we'd need to keep the full sample vector); approximate as
-    // mean + 2.33*stddev (z-score for the 99th percentile of a normal).
     res.p99QueuePkts = res.meanQueuePkts + 2.33 * res.queueStdDevPkts;
 
     res.packetLossRate = (res.pdr > 0.0) ? (1.0 - res.pdr / 100.0) : 0.0;
 }
 
-// ---------------------------------------------------------------------------
-// CSV writer.  Columns are grouped: identity | headline | auxiliary.
-// ---------------------------------------------------------------------------
 static void
 AppendCsv(const SimResults& r, const std::string& path)
 {
@@ -1040,48 +740,38 @@ AppendCsv(const SimResults& r, const std::string& path)
 
     if (writeHeader)
     {
-        // 0. Identity (sweep axes)
         f << "protocol,nSenders,deadlineMs,loadFraction,ecnThreshold,mixedWorkload,";
-        // 1. Flow Completion Performance
         f << "meanFctMs,p95FctMs,p99FctMs,"
           << "deadlineMissRate,timeLimitSuccessRate,deadlineCompliantThroughputMbps,";
-        // 2. Delay & Latency
         f << "meanQueuePkts,p99QueuePkts,"
           << "meanDelayMs,p95DelayMs,p99DelayMs,meanJitterMs,";
-        // 3. Throughput & Utilisation
         f << "throughputMbps,bgThroughputMbps,linkUtilisation,";
-        // 4. Reliability & Stability
         f << "pdr,packetLossRate,txPackets,rxPackets,lostPackets,"
           << "queueStdDevPkts,ecnMarkedFraction\n";
     }
 
     f << std::fixed << std::setprecision(4)
-      // 0. Identity
       << r.mode                              << ","
       << r.nSenders                          << ","
       << r.deadlineMs                        << ","
       << r.loadFraction                      << ","
       << r.ecnThreshold                      << ","
       << (r.mixedWorkload ? 1 : 0)           << ","
-      // 1. Flow Completion
       << r.meanFctMs                         << ","
       << r.p95FctMs                          << ","
       << r.p99FctMs                          << ","
       << r.deadlineMissRate                  << ","
       << r.timeLimitSuccessRate              << ","
       << r.deadlineCompliantThroughputMbps   << ","
-      // 2. Delay & Latency
       << r.meanQueuePkts                     << ","
       << r.p99QueuePkts                      << ","
       << r.meanDelayMs                       << ","
       << r.p95DelayMs                        << ","
       << r.p99DelayMs                        << ","
       << r.meanJitterMs                      << ","
-      // 3. Throughput & Utilisation
       << r.throughputMbps                    << ","
       << r.bgThroughputMbps                  << ","
       << r.linkUtilisation                   << ","
-      // 4. Reliability & Stability
       << r.pdr                               << ","
       << r.packetLossRate                    << ","
       << r.txPackets                         << ","
@@ -1091,10 +781,6 @@ AppendCsv(const SimResults& r, const std::string& path)
       << r.ecnMarkedFraction                 << "\n";
 }
 
-// ---------------------------------------------------------------------------
-// Console summary -- also grouped headline / auxiliary so it's obvious
-// which numbers are the protocol-comparison ones.
-// ---------------------------------------------------------------------------
 static void
 PrintResult(const SimResults& r, const SimParams& p)
 {
@@ -1104,7 +790,6 @@ PrintResult(const SimResults& r, const SimParams& p)
               << "  K=" << p.ecnThreshold << "\n";
     std::cout << "  ----------------------------------------\n";
 
-    // 1. Flow Completion Performance
     std::cout << "  [1] Flow Completion\n";
     std::cout << std::fixed << std::setprecision(3);
     std::cout << "      Mean FCT           " << r.meanFctMs << " ms"
@@ -1116,7 +801,6 @@ PrintResult(const SimResults& r, const SimParams& p)
     std::cout << "      Compliant Tput     "
               << r.deadlineCompliantThroughputMbps << " Mbps\n";
 
-    // 2. Delay & Latency
     std::cout << "  [2] Delay & Latency\n";
     std::cout << std::setprecision(2);
     std::cout << "      Queue              mean=" << r.meanQueuePkts
@@ -1127,14 +811,12 @@ PrintResult(const SimResults& r, const SimParams& p)
               << "  P99=" << r.p99DelayMs << "\n";
     std::cout << "      Jitter             " << r.meanJitterMs << " ms\n";
 
-    // 3. Throughput & Utilisation
     std::cout << "  [3] Throughput & Utilisation\n";
     std::cout << std::setprecision(2);
     std::cout << "      Incast / BG Tput   " << r.throughputMbps << " / "
               << r.bgThroughputMbps << " Mbps\n";
     std::cout << "      Link Utilisation   " << r.linkUtilisation << " %\n";
 
-    // 4. Reliability & Stability
     std::cout << "  [4] Reliability & Stability\n";
     std::cout << std::setprecision(2);
     std::cout << "      Packet Loss        " << r.packetLossRate * 100.0
@@ -1146,9 +828,6 @@ PrintResult(const SimResults& r, const SimParams& p)
     std::cout << "      ECN Mark Frac      " << r.ecnMarkedFraction * 100.0
               << " %\n";
 
-    // SDN controller diagnostic: only meaningful for sdnd2tcp / sdnd2tcpmod.
-    // If r is everywhere 0 here, the controller never wrote anything (which
-    // is what would make SDN-* indistinguishable from D2TCP).
     if (g_sdnEnabled)
     {
         double rMin = 1e30, rMax = -1.0, rMean = 0.0;
@@ -1213,13 +892,9 @@ PrintResult(const SimResults& r, const SimParams& p)
     std::cout << "\n";
 }
 
-// ---------------------------------------------------------------------------
-// Run one simulation.
-// ---------------------------------------------------------------------------
 static SimResults
 RunProtocol(const SimParams& p)
 {
-    // Reset globals.
     g_ecnMarked = g_ecnTotal = 0;
     g_queueSamples = 0;
     g_queueSum     = 0.0;
@@ -1254,14 +929,12 @@ RunProtocol(const SimParams& p)
         NS_FATAL_ERROR("Unknown mode: " << p.mode
                        << "  (use dctcp | d2tcp | sdnd2tcp | sdnd2tcpmod)");
 
-    // Controller is only enabled for SDN variants.
     if (mode == "sdnd2tcp" || mode == "sdnd2tcpmod")
     {
         g_sdnEnabled  = true;
         g_sdnCongClass = congOpsClass;
     }
 
-    // Global TCP defaults tuned for short flows in a datacenter.
     Config::SetDefault("ns3::TcpL4Protocol::SocketType",
                        TypeIdValue(TypeId::LookupByName(protoTypeId)));
     Config::SetDefault("ns3::TcpSocket::SegmentSize",      UintegerValue(1448));
@@ -1274,36 +947,23 @@ RunProtocol(const SimParams& p)
     Config::SetDefault("ns3::RedQueueDisc::UseEcn",        BooleanValue(true));
     Config::SetDefault("ns3::TcpSocketBase::UseEcn",       StringValue("On"));
 
-    // CRITICAL: do NOT SetDefault Deadline globally.  Deadline must apply
-    // ONLY to incast sockets.  We set it per-socket in LaunchTraffic.
-
     Topology t = BuildTopology(p);
     LaunchTraffic(p, t, congOpsClass);
 
-    // FlowMonitor with real per-packet delay histogram.
     FlowMonitorHelper fmHelper;
     Ptr<FlowMonitor>  monitor = fmHelper.InstallAll();
-    monitor->SetAttribute("DelayBinWidth",      DoubleValue(0.0001));   // 0.1 ms
+    monitor->SetAttribute("DelayBinWidth",      DoubleValue(0.0001));
     monitor->SetAttribute("JitterBinWidth",     DoubleValue(0.0001));
     monitor->SetAttribute("PacketSizeBinWidth", DoubleValue(64));
 
     Simulator::Schedule(MilliSeconds(50), &SampleQueue);
 
-    // Schedule SDN controller (no-op for non-SDN modes, gated by g_sdnEnabled).
     if (g_sdnEnabled)
     {
-        Simulator::Schedule(Seconds(0.20),       // first tick at incastStart
+        Simulator::Schedule(Seconds(0.20),
                             &SdnControllerTick);
     }
 
-    // ----- Optional NetAnim XML output ----------------------------------
-    // Only enabled when the user passes --anim=<file>.  AnimationInterface
-    // serialises every packet event to disk, which adds substantial I/O
-    // overhead and bloats memory, so it is strictly opt-in.  Node
-    // positions are assigned via ConstantPositionMobilityModel so the
-    // animation renders as a proper star: incast senders on the left
-    // column, BG senders on a parallel left column further down, the
-    // router in the centre, and the receiver on the right.
     std::unique_ptr<AnimationInterface> anim;
     if (!p.animFile.empty())
     {
@@ -1331,7 +991,6 @@ RunProtocol(const SimParams& p)
             t.background.Get(i)->GetObject<MobilityModel>()->SetPosition(
                 Vector(xLeft, yBgBase + i * yStep, 0.0));
         }
-        // Centre the router and receiver vertically against the senders.
         double yCentre = (yIncBase + yBgBase
                           + (p.nBackground - 1) * yStep) / 2.0;
         t.router  ->GetObject<MobilityModel>()->SetPosition(
@@ -1342,18 +1001,17 @@ RunProtocol(const SimParams& p)
         anim = std::make_unique<AnimationInterface>(p.animFile);
         anim->SetMaxPktsPerTraceFile(2000000);
 
-        // Friendly node descriptions in the NetAnim UI.
         for (uint32_t i = 0; i < t.incast.GetN(); ++i)
         {
             anim->UpdateNodeDescription(t.incast.Get(i),
                                         "incast-" + std::to_string(i));
-            anim->UpdateNodeColor(t.incast.Get(i), 50, 120, 220);   // blue
+            anim->UpdateNodeColor(t.incast.Get(i), 50, 120, 220);
         }
         for (uint32_t i = 0; i < t.background.GetN(); ++i)
         {
             anim->UpdateNodeDescription(t.background.Get(i),
                                         "bg-" + std::to_string(i));
-            anim->UpdateNodeColor(t.background.Get(i), 230, 140, 40);  // orange
+            anim->UpdateNodeColor(t.background.Get(i), 230, 140, 40);
         }
         anim->UpdateNodeDescription(t.router,   "router");
         anim->UpdateNodeColor      (t.router,   80, 80, 80);
@@ -1380,9 +1038,6 @@ RunProtocol(const SimParams& p)
     return res;
 }
 
-// ---------------------------------------------------------------------------
-// main.
-// ---------------------------------------------------------------------------
 int
 main(int argc, char* argv[])
 {

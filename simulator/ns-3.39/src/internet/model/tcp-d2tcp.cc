@@ -1,11 +1,3 @@
-/*
- * Implementation of D2TCP (Deadline-Aware Datacenter TCP) based on:
- *   Balajee Vamanan, Jahangir Hasan, T. N. Vijaykumar.
- *   "Deadline-Aware Datacenter TCP (D2TCP)."
- *   ACM SIGCOMM Computer Communication Review, Vol. 42, No. 4, 2012.
- *   https://doi.org/10.1145/2377677.2377709
- */
-
 #include "tcp-d2tcp.h"
 
 #include "tcp-socket-state.h"
@@ -173,11 +165,9 @@ TcpD2tcp::ComputeGamma() const
     return std::min(1.0, std::max(GAMMA_MIN, gamma));
 }
 
-/* static */ double
+double
 TcpD2tcp::ComputePenalty(double alpha, double gamma)
 {
-    // D2TCP: d = alpha^gamma
-
     alpha = std::min(1.0, std::max(0.0, alpha));
     gamma = std::min(1.0, std::max(GAMMA_MIN, gamma));
 
@@ -192,3 +182,4 @@ TcpD2tcp::ComputePenalty(double alpha, double gamma)
 }
 
 } // namespace ns3
+
