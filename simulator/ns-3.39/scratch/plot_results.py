@@ -36,6 +36,7 @@ Inputs (produced by run_sweeps.sh):
     results/exp4_ecn.csv         sweep var: ecnThreshold
     results/exp5_mixed.csv       sweep var: nSenders (mixed workload)
     results/exp6_baseline.csv    single point per protocol
+    results/exp7_highload.csv    sweep var: loadFraction (Mod vs SDN-D2TCP)
 """
 
 import argparse
@@ -128,6 +129,7 @@ EXPERIMENTS = {
     "exp4_ecn":      ("ecnThreshold", "ECN Marking Threshold K (packets)",       False),
     "exp5_mixed":    ("nSenders",     "Number of Concurrent Senders (mixed wl)", False),
     "exp6_baseline": (None,           "Baseline @ N=20, DL=200ms, K=2",          True),
+    "exp7_highload": ("loadFraction", "Background Offered Load (high-load regime)", False),
 }
 
 
@@ -404,6 +406,7 @@ EXP_TITLE = {
     "exp4_ecn":      "Exp 4: ECN-threshold sweep",
     "exp5_mixed":    "Exp 5: Mixed workload (short+long) sender sweep",
     "exp6_baseline": "Exp 6: Baseline single-point comparison",
+    "exp7_highload": "Exp 7: High-load oscillation -- SDN-D2TCP vs SDN-D2TCP-Mod",
 }
 
 

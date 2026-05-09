@@ -67,8 +67,10 @@
 #include "ns3/core-module.h"
 #include "ns3/flow-monitor-module.h"
 #include "ns3/internet-module.h"
+#include "ns3/netanim-module.h"
 #include "ns3/network-module.h"
 #include "ns3/point-to-point-module.h"
+#include "ns3/mobility-module.h"
 #include "ns3/traffic-control-module.h"
 
 #include <algorithm>
@@ -77,6 +79,7 @@
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <numeric>
 #include <sstream>
 #include <string>
@@ -152,7 +155,12 @@ struct SimParams
     uint32_t    rngSeed         = 1;
     std::string csvOut          = "";
     bool        verbose         = false;
-};
+    // Optional NetAnim XML output.  Empty string = disabled (the common
+    // case for sweeps -- NetAnim recording is expensive and only useful
+    // for one-off visualisation runs).  Set to e.g. "incast.xml" via
+    // --anim=incast.xml to enable.
+    std::string animFile        = "";
+    };
 
 // ---------------------------------------------------------------------------
 // Per-flow result (used for verbose dump only).
@@ -318,26 +326,6 @@ BwToBps(const std::string& bw)
     return std::stod(bw);
 }
 
-static double
-ParseRateMbps(const std::string& s)
-{
-    DataRate dr(s);
-    return dr.GetBitRate() / 1.0e6;
-}
-
-// ---------------------------------------------------------------------------
-// Topology.
-//
-//   incastSenders[0..N-1] -- 1Gbps/10us -.
-//                                         \
-//                                          router -- 100Mbps/25us --> receiver
-//                                         /         (RED + ECN)
-//   bgSenders[0..M-1]     -- (capped)/10us -'
-//
-// All sender access links connect to the router; the router-receiver link is
-// the only place where queueing happens, exactly as in the DCTCP / D2TCP /
-// SDN-D2TCP papers.
-// ---------------------------------------------------------------------------
 struct Topology
 {
     NodeContainer  incast;
@@ -1308,6 +1296,74 @@ RunProtocol(const SimParams& p)
                             &SdnControllerTick);
     }
 
+    // ----- Optional NetAnim XML output ----------------------------------
+    // Only enabled when the user passes --anim=<file>.  AnimationInterface
+    // serialises every packet event to disk, which adds substantial I/O
+    // overhead and bloats memory, so it is strictly opt-in.  Node
+    // positions are assigned via ConstantPositionMobilityModel so the
+    // animation renders as a proper star: incast senders on the left
+    // column, BG senders on a parallel left column further down, the
+    // router in the centre, and the receiver on the right.
+    std::unique_ptr<AnimationInterface> anim;
+    if (!p.animFile.empty())
+    {
+        MobilityHelper mob;
+        mob.SetMobilityModel("ns3::ConstantPositionMobilityModel");
+        mob.Install(t.incast);
+        mob.Install(t.background);
+        mob.Install(t.router);
+        mob.Install(t.receiver);
+
+        const double xLeft   = 0.0;
+        const double xRouter = 60.0;
+        const double xRight  = 120.0;
+        const double yStep   = 6.0;
+        const double yIncBase = 0.0;
+        const double yBgBase  = yIncBase + (p.nSenders + 2) * yStep;
+
+        for (uint32_t i = 0; i < t.incast.GetN(); ++i)
+        {
+            t.incast.Get(i)->GetObject<MobilityModel>()->SetPosition(
+                Vector(xLeft, yIncBase + i * yStep, 0.0));
+        }
+        for (uint32_t i = 0; i < t.background.GetN(); ++i)
+        {
+            t.background.Get(i)->GetObject<MobilityModel>()->SetPosition(
+                Vector(xLeft, yBgBase + i * yStep, 0.0));
+        }
+        // Centre the router and receiver vertically against the senders.
+        double yCentre = (yIncBase + yBgBase
+                          + (p.nBackground - 1) * yStep) / 2.0;
+        t.router  ->GetObject<MobilityModel>()->SetPosition(
+            Vector(xRouter, yCentre, 0.0));
+        t.receiver->GetObject<MobilityModel>()->SetPosition(
+            Vector(xRight,  yCentre, 0.0));
+
+        anim = std::make_unique<AnimationInterface>(p.animFile);
+        anim->SetMaxPktsPerTraceFile(2000000);
+
+        // Friendly node descriptions in the NetAnim UI.
+        for (uint32_t i = 0; i < t.incast.GetN(); ++i)
+        {
+            anim->UpdateNodeDescription(t.incast.Get(i),
+                                        "incast-" + std::to_string(i));
+            anim->UpdateNodeColor(t.incast.Get(i), 50, 120, 220);   // blue
+        }
+        for (uint32_t i = 0; i < t.background.GetN(); ++i)
+        {
+            anim->UpdateNodeDescription(t.background.Get(i),
+                                        "bg-" + std::to_string(i));
+            anim->UpdateNodeColor(t.background.Get(i), 230, 140, 40);  // orange
+        }
+        anim->UpdateNodeDescription(t.router,   "router");
+        anim->UpdateNodeColor      (t.router,   80, 80, 80);
+        anim->UpdateNodeDescription(t.receiver, "receiver");
+        anim->UpdateNodeColor      (t.receiver, 40, 160, 70);
+
+        std::cout << "  [anim] writing NetAnim XML to " << p.animFile
+                  << "\n";
+    }
+
     Simulator::Stop(Seconds(p.simTime));
     Simulator::Run();
 
@@ -1360,6 +1416,8 @@ main(int argc, char* argv[])
     cmd.AddValue("rngSeed",         "RNG seed",                         p.rngSeed);
     cmd.AddValue("csvOut",          "CSV file to append one result row",p.csvOut);
     cmd.AddValue("verbose",         "Print per-flow table",             p.verbose);
+    cmd.AddValue("anim",            "Optional: write NetAnim XML to this file (e.g. incast.xml). "
+                                    "Leave empty to disable (default).", p.animFile);
     cmd.Parse(argc, argv);
 
     SimResults r = RunProtocol(p);

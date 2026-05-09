@@ -15,6 +15,7 @@
 #   EXP 4: ECN threshold K sweep        (ECN tuning sensitivity)
 #   EXP 5: Mixed workload               (short + long flows)
 #   EXP 6: Baseline point (fixed)       (bar-chart data at N=20, D=200ms, 80% load)
+#   EXP 7: High-load oscillation        (sdnd2tcp vs sdnd2tcpmod head-to-head)
 #
 # CALIBRATION NOTES (vs. previous run_sweeps_1.sh):
 #   * flowSizeKB=25 is pinned for every uniform experiment.  With nSenders=20,
@@ -42,6 +43,15 @@
 #     making the three deadline-aware protocols indistinguishable.
 #     Heterogeneity is what gives them something to differentiate.
 #
+#   * nIncastRounds=4, incastIntervalMs=200 -- 4 incast bursts at
+#     0.20, 0.40, 0.60, 0.80 s instead of a single one-shot at 0.20 s.
+#     SDN-D2TCP-Mod replaces alpha with max(alpha, EWMA_0.25(alpha)),
+#     so it only diverges from plain SDN-D2TCP when alpha dips and
+#     the EWMA lags above it.  With a single burst, alpha just rises
+#     and the flow ends -- the EWMA never evolves and Mod = SDN-D2TCP
+#     mathematically.  Multiple rounds give the EWMA the inter-burst
+#     history the algorithm was designed to exploit.
+#
 # Output files:
 #   results/exp1_senders.csv
 #   results/exp2_deadline.csv
@@ -49,6 +59,7 @@
 #   results/exp4_ecn.csv
 #   results/exp5_mixed.csv
 #   results/exp6_baseline.csv
+#   results/exp7_highload.csv
 
 set -euo pipefail
 
@@ -256,6 +267,42 @@ for PROTO in $PROTOCOLS; do
         "--nSenders=20 --deadline=200 --loadFraction=0.8 --ecnThreshold=2" \
         "$EXP6"
     echo "done"
+done
+echo ""
+
+# ============================================================
+# EXP 7: High-load oscillation -- head-to-head SDN-D2TCP vs Mod
+#
+#   Rationale:
+#     SDN-D2TCP-Mod replaces alpha with proactiveAlpha = max(alpha,
+#     EWMA_0.25(alpha)).  The max() only differs from alpha when alpha
+#     is FALLING faster than the EWMA decays -- i.e., during a queue
+#     drain phase that immediately precedes another build-up.  At
+#     moderate load the queue spends most of its time monotonically
+#     filling or already drained, so Mod ~= SDN-D2TCP.  At loads above
+#     ~0.85 the bottleneck queue oscillates around its high-water mark
+#     on every RTT, which is exactly the regime where the predictive
+#     floor materially bounds backoff.  We tighten the deadline to
+#     100 ms so that even a 5 ms reduction in tail FCT translates to
+#     a measurable miss-rate improvement.
+#
+#   Fixed:    N=20, deadline=100ms, K=2, flowSize=25KB
+#   Varying:  load in {0.80, 0.85, 0.88, 0.90, 0.92, 0.95, 0.97, 0.98}
+#   Protocols: sdnd2tcp, sdnd2tcpmod ONLY  (DCTCP/D2TCP excluded so the
+#              chart legend is uncluttered for the head-to-head)
+# ============================================================
+EXP7="$RESULTS_DIR/exp7_highload.csv"
+HIGH_LOADS="0.80 0.85 0.88 0.90 0.92 0.95 0.97 0.98"
+
+echo "=== EXP 7: High-load oscillation (N=20, DL=100ms, K=2) ==="
+for L in $HIGH_LOADS; do
+    for PROTO in sdnd2tcp sdnd2tcpmod; do
+        echo -n "  load=${L}  proto=$PROTO ... "
+        run_one "$PROTO" \
+            "--nSenders=20 --deadline=100 --loadFraction=$L --ecnThreshold=2" \
+            "$EXP7"
+        echo "done"
+    done
 done
 echo ""
 
