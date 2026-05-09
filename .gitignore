@@ -18,3 +18,6 @@ simulator/ns-3.39/build/
 
 # Ignore ns-3 build lockfiles
 simulator/ns-3.39/.lock-ns3*
+
+# Ignore simulation results files
+simulator/ns-3.39/scratch/results/
