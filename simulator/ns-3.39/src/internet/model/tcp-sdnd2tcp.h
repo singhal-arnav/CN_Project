@@ -22,7 +22,7 @@ public:
   
   void SetPriorityFactor (double r);
   
-  static double ComputePenalty(double alpha, double gamma, double r);
+  static double ComputePenalty(double alpha, double d, double r);
 
 protected:
   double m_r;

@@ -62,15 +62,15 @@ TcpSdnD2tcpMod::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFligh
     m_predictedAlpha = (1.0 - m_beta) * m_predictedAlpha + m_beta * alpha;
     double proactiveAlpha = std::max(alpha, m_predictedAlpha);
 
-    double gamma = (m_deadline != Time::Max()) ? ComputeGamma() : 1.0;
-    double penalty = ComputePenalty(proactiveAlpha, gamma, m_r);
+    double d = (m_deadline != Time::Max()) ? ComputeGamma() : 1.0;
+    double penalty = ComputePenalty(proactiveAlpha, d, m_r);
     uint32_t result = std::max(2 * tcb->m_segmentSize,
                                static_cast<uint32_t>(std::round((1.0 - penalty / 2.0) * tcb->m_cWnd)));
 
     NS_LOG_INFO("SdnD2tcpMod GetSsThresh: alpha=" << alpha
                 << " predictedAlpha=" << m_predictedAlpha
                 << " proactiveAlpha=" << proactiveAlpha
-                << " gamma=" << gamma
+                << " d=" << d
                 << " r=" << m_r
                 << " penalty=" << penalty
                 << " cwnd=" << tcb->m_cWnd

@@ -67,12 +67,12 @@ TcpSdnD2tcp::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
     NS_LOG_FUNCTION (this << tcb << bytesInFlight);
     
     double alpha = std::min(1.0, std::max(0.0, m_alpha));
-    double gamma = (m_deadline != Time::Max()) ? ComputeGamma() : 1.0; 
-    double penalty = ComputePenalty(alpha, gamma, m_r);
+    double d      = (m_deadline != Time::Max()) ? ComputeGamma() : 1.0; 
+    double penalty = ComputePenalty(alpha, d, m_r);
     uint32_t result = std::max(2 * tcb->m_segmentSize, static_cast<uint32_t>(std::round((1.0 - penalty / 2.0) * tcb->m_cWnd)));
 
     NS_LOG_INFO("SdnD2tcp GetSsThresh: alpha=" << alpha 
-                << " gamma=" << gamma << " r=" << m_r 
+                << " d=" << d << " r=" << m_r 
                 << " penalty=" << penalty 
                 << " cwnd=" << tcb->m_cWnd 
                 << " ssthresh=" << result);
@@ -81,13 +81,15 @@ TcpSdnD2tcp::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
 }
 
 double
-TcpSdnD2tcp::ComputePenalty(double alpha, double gamma, double r)
+TcpSdnD2tcp::ComputePenalty(double alpha, double d, double r)
 {
+    alpha = std::min(1.0, std::max(0.0, alpha));
+    // d is already clamped to [D_MIN, D_MAX] by ComputeGamma(); r >= 0.
     if (alpha <= 0.0) return 0.0;
 
-    double d = std::pow(alpha, gamma);
-    d = std::min(1.0, std::max(0.0, d));
-
+    // p = alpha^(d + r)  — SDN extension of the D2TCP gamma-correction.
+    // r is the SDN-assigned priority boost: larger r lowers the penalty
+    // for near-deadline flows (they back off less).
     return std::min(1.0, std::max(0.0, std::pow(alpha, d + r)));
 }
 

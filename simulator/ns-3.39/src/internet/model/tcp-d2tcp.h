@@ -37,12 +37,13 @@ class TcpD2tcp : public TcpDctcp
   protected:
     double ComputeGamma() const;
 
-    static double ComputePenalty(double alpha, double gamma);
+    static double ComputePenalty(double alpha, double d);
 
     Time m_deadline;
     Time m_flowStartTime;
 
-    static constexpr double GAMMA_MIN = 1e-9;
+    static constexpr double D_MIN = 0.5;   //!< Lower cap on d (paper Section 4.1.1)
+    static constexpr double D_MAX = 2.0;   //!< Upper cap on d (paper Section 4.1.1)
 
     TracedCallback<double, double, double, uint32_t> m_tracePenalty;
 };

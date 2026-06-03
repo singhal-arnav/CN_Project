@@ -118,7 +118,7 @@ TcpD2tcp::GetSsThresh(Ptr<const TcpSocketState> tcb, uint32_t bytesInFlight)
 
     NS_LOG_INFO("D2TCP GetSsThresh:"
                 << " alpha=" << alpha
-                << " gamma=" << gamma
+                << " d=" << gamma
                 << " penalty=" << penalty
                 << " cwnd=" << cwnd
                 << " ssthresh=" << ssThresh);
@@ -150,35 +150,43 @@ TcpD2tcp::ComputeGamma() const
     const double totalSec = (m_deadline - m_flowStartTime).GetSeconds();
     if (totalSec <= 0.0)
     {
-        NS_LOG_WARN("D2TCP: deadline has passed or total interval <= 0; gamma=GAMMA_MIN");
-        return GAMMA_MIN;
+        NS_LOG_WARN("D2TCP: deadline has passed or total interval <= 0; d=D_MAX");
+        return D_MAX;
     }
 
     const double remainSec = (m_deadline - now).GetSeconds();
     if (remainSec <= 0.0)
     {
-        NS_LOG_WARN("D2TCP: deadline has passed (remain <= 0); gamma=GAMMA_MIN");
-        return GAMMA_MIN;
+        NS_LOG_WARN("D2TCP: deadline has passed (remain <= 0); d=D_MAX");
+        return D_MAX;
     }
 
-    const double gamma = remainSec / totalSec;
-    return std::min(1.0, std::max(GAMMA_MIN, gamma));
+    // d = Tc / D  (Section 3.2.3 of the D2TCP paper).
+    // We approximate Tc ~ totalSec (the original flow duration budget) and
+    // D ~ remainSec (time remaining until the deadline), giving:
+    //   d = totalSec / remainSec
+    // A flow with a far deadline yields d < 1 (back off more aggressively);
+    // a flow with an imminent deadline yields d > 1 (back off less).
+    // Cap d to [D_MIN, D_MAX] as recommended in Section 4.1.1 of the paper.
+    const double d = totalSec / remainSec;
+    return std::min(D_MAX, std::max(D_MIN, d));
 }
 
 double
-TcpD2tcp::ComputePenalty(double alpha, double gamma)
+TcpD2tcp::ComputePenalty(double alpha, double d)
 {
     alpha = std::min(1.0, std::max(0.0, alpha));
-    gamma = std::min(1.0, std::max(GAMMA_MIN, gamma));
+    d     = std::min(D_MAX, std::max(D_MIN, d));
 
     if (alpha <= 0.0)
     {
         return 0.0;
     }
 
-    const double d = std::pow(alpha, gamma);
+    // p = alpha^d  (gamma-correction function, Section 3.2.1 of the paper).
+    const double p = std::pow(alpha, d);
 
-    return std::min(1.0, std::max(0.0, d));
+    return std::min(1.0, std::max(0.0, p));
 }
 
 } // namespace ns3
